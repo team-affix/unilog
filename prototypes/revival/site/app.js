@@ -251,10 +251,14 @@
   }
 
   /**
-   * A proof, step by step, from its conclusion down: each line is what a step proves and what it is by, with the
-   * steps it needs under it. Assumptions open a scope, which ends by proving the implication they make.
+   * A proof, step by step, forwards: each step that applies a rule shows the rule as applied here (its "for every"s
+   * filled in, as Unilog matched them), then what it is applied to, each its own step, indented, then "so" and
+   * what follows. A step that is a theorem or an assumption on its own is one line. Assumptions open a scope,
+   * marked down its side, which ends by proving the implication they make.
    */
-  function steps(n, root = true) {
+  function steps(n, L, root = true) {
+    const line = (prop, by, cls = '') => `<div class="st-line${cls}"><span class="st-prop">${prop}</span>${by ? `<span class="st-by">${by}</span>` : ''}</div>`;
+    const so = (prop, by) => line(`<span class="kw st-so">so</span> ${prop}`, by, ' st-concl');
     if (n.k === 'lam') {
       const lams = [];
       let b = n;
@@ -262,16 +266,31 @@
       const assumed = (l) => {
         try { let e = Unilog.syntax(l.prop); while (e.k === 'lam') e = e.body; return e.k === 'imp' ? words(e.from) : esc(l.prop); } catch { return esc(l.prop); }
       };
-      const scope = `<div class="st-scope">${lams.map((l) => `<div class="st-line st-assume"><span class="st-prop"><span class="kw">assume</span> ${assumed(l)}</span><span class="st-by">as <code>${esc(l.param)}</code></span></div>`).join('')}${steps(b, false)}</div>`;
-      return root ? scope : `<div class="st-node"><div class="st-line"><span class="st-prop">${phrase(n.prop)}</span><span class="st-by">by assuming</span></div>${scope}</div>`;
+      const scope = `<div class="st-scope">${lams.map((l) => line(`<span class="kw">assume</span> ${assumed(l)}`, `as <code>${esc(l.param)}</code>`, ' st-assume')).join('')}${steps(b, L, false)}</div>`;
+      return root ? scope : `<div class="st-node">${scope}${so(phrase(n.prop), `discharging ${lams.map((l) => `<code>${esc(l.param)}</code>`).join(', ')}`)}</div>`;
     }
     let h = n;
     const args = [];
     while (h.k === 'app') { args.unshift(h.arg); h = h.fn; }
-    const by = h.k === 'use' ? `<button type="button" class="st-ref" data-key="${esc(h.key)}" title="${esc(h.key)}">${esc(h.key.slice(h.key.lastIndexOf('.') + 1))}</button>`
-      : h.k === 'var' ? `<code>${esc(h.name)}</code>` : 'a step';
-    return `<div class="st-node"><div class="st-line"><span class="st-prop">${phrase(n.prop)}</span><span class="st-by">by ${by}</span></div>` +
-      (args.length ? `<div class="st-args">${args.map((a) => steps(a, false)).join('')}</div>` : '') + `</div>`;
+    let by = 'a step';
+    if (h.k === 'use') {
+      const d = L.byKey.get(h.key);
+      const general = d ? plain(reading(d.view || d.prop)) : h.key;
+      by = `by ${d?.kind === 'axiom' ? '<span class="st-kind">axiom</span> ' : ''}<button type="button" class="st-ref" data-key="${esc(h.key)}" title="${esc(h.key)}: ${esc(general)}">${esc(h.key.slice(h.key.lastIndexOf('.') + 1))}</button>`;
+    } else if (h.k === 'var') by = `by assumption <code>${esc(h.name)}</code>`;
+    if (!args.length) return `<div class="st-node">${line(phrase(n.prop), by)}</div>`;
+    // The rule as "if …, then …", even when it ends in false, so that it lines up with the steps under it.
+    const rule = (() => {
+      try {
+        const e = Unilog.syntax(h.prop);
+        if (e.k !== 'imp') return phrase(h.prop);
+        const prem = [];
+        let c = e;
+        while (c.k === 'imp' && prem.length < args.length) { prem.push(c.from); c = c.to; }
+        return `<span class="kw">if</span> ${prem.map(wrap).join(' <span class="kw">and</span> ')}, <span class="kw">then</span> ${isFalse(c) ? '<span class="pv-false">⊥ false</span>' : words(c)}`;
+      } catch { return phrase(h.prop); }
+    })();
+    return `<div class="st-node">${line(rule, by, ' st-rule')}<div class="st-args">${args.map((a) => steps(a, L, false)).join('')}</div>${so(n.prop === 'false' ? '<span class="pv-false">⊥ false</span>' : phrase(n.prop))}</div>`;
   }
 
   function atomsOf(e, out = new Set()) {
@@ -776,7 +795,7 @@
       statement(d) +
       (d.desc ? `<p class="desc">${esc(d.desc)}</p>` : '') +
       (contra && !browse ? refuteSection(d, L, rests, targets) : '') +
-      (d.proof ? `<h3>Proof, step by step</h3><div class="steps">${steps(d.proof)}</div>` : '') +
+      (d.proof ? `<h3>Proof, step by step</h3><div class="steps">${steps(d.proof, L)}</div>` : '') +
       box('Proposition', written || d.prop, written ? '' : `<p class="note">Not written in the file: Unilog works it out from the proof.</p>`) +
       (d.kind === 'inference' ? box('Proof', proof) : '') +
       `<div class="btn-row">${mine ? `<button type="button" class="primary" data-act="edit">Edit theorem</button>` : ''}` +

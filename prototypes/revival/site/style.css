@@ -349,4 +349,7 @@ details.gen summary { cursor: pointer; font-size: 13px; color: var(--soft); padd
 .st-node .st-scope { margin-left: 6px }
 .st-assume .st-prop { color: var(--soft) }
 .st-assume .st-prop .sym, .st-assume .st-prop .var { color: var(--ink) }
+.st-so { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; color: var(--soft); opacity: 1; margin-right: 2px }
+.st-concl .st-prop { font-weight: 600 }
+.st-kind { font-size: 11px; font-weight: 600; color: var(--soft); border: 1px solid var(--line); border-radius: 99px; padding: 0 6px; margin-right: 2px }
 .st-ref { border: 0; background: none; padding: 0; min-height: 0; color: var(--fire); font: 500 12.5px var(--mono); text-decoration: underline; text-underline-offset: 2px }

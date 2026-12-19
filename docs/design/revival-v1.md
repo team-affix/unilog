@@ -232,9 +232,14 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
   inside it, and when the proof begins by assuming the antecedents, each carries the name the proof gives it.
   There is no one-sentence form in the panel: the layout is how a proposition is read there. (Lists, cards
   and tooltips, which have one line, still say it in one line.) For an
-  inference, **Proof, step by step** follows: from the conclusion down, each line is what a step proves and
-  what it is by (a theorem, which can be clicked, or an assumption), with the steps it needs indented under
-  it; assumptions open a scope, marked down its side. Every line's proposition comes from Unilog, as it
+  inference, **Proof, step by step** follows, read forwards. A step that applies a rule shows the rule as
+  applied there, its "for every"s filled in as Unilog matched them (*if loves lois superman, then exists X:
+  loves X superman*, by `exists_intro`), then each thing it is applied to, indented, as a step of its own, then
+  *so* and what follows. A theorem or an assumption used on its own is one line, saying which it is (*by axiom
+  lois_loves_superman*, *by assumption H*); a theorem's name can be clicked, and shows its general statement on
+  hover. Assumptions open a scope, marked down its side, which ends with *so* the implication they make. (The
+  first version went from the conclusion down, and left out the rule as applied: a premise then seemed to come
+  from nowhere, and an introduction read like an elimination.) Every line's proposition comes from Unilog, as it
   checked the proof. Then the **proposition**
   and, for an inference, the **proof**, each in a box of its own as Unilog source, to read or copy (when the
   file leaves the proposition out, the box shows what Unilog works out, and says so).
