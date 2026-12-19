@@ -336,30 +336,35 @@ true. Change one?"* You can leave a conflict as it is. Revival marks it and neve
 ### Belief sets side by side
 
 One Revival window can hold several belief sets: a belief set is a package together with everything it depends
-on. Your own package is one; another is someone else's package, opened to look for what's wrong with it; another
-can be a package of yours written to argue against it. Seeing them next to each other, in one window, is the
+on. Your own package is one; another is someone else's package, opened to look for what's wrong with it. Seeing them next to each other, in one window, is the
 point: you reason about other people's beliefs and your own at the same time, and faults in theirs can show you
 something about yours.
 
+- **Every open set is opened the same way: as a folder, which Revival writes to.** Someone else's package
+  opens as a copy of its source, in a folder of its own, labelled *a copy* (and *changed*, once it is). The
+  published package never changes, since it is fixed by its CID; the copy is where you work in their set.
+  **Discard changes** puts a copy back as it was published. In every set, the dependencies stay as published.
 - **Each open set is a dashed box** in the graph, around its module circles, labelled with the package and
-  whether it is yours (a folder Revival writes to) or read only (a published package, fixed by its CID). The
-  boxes sit side by side and never contain one another. A theorem that two sets both hold, like a shared
+  whether it is yours or a copy. The boxes sit side by side and never contain one another. A theorem that two sets both hold, like a shared
   dependency, is drawn in each box, and selecting it in one lights it up in the others.
 - **You work in one set at a time.** The left column lists the open sets, and below them the scopes of the one
-  you're working in; the panel, search, cards and New theorem are about that set. Clicking another box's name,
+  you're working in; the panel, search, cards, New theorem and New module are about that set. Clicking another box's name,
   or a theorem in it, moves the work there. While you write a theorem, clicking one in another box puts its
   name in the proof only if your set holds it too: otherwise the panel says so, and **Edit a copy** is the way
   to bring it over.
 - **Open or create** offers your other packages and the packages pinned on this computer, and **New package**:
-  a name, a namespace, and what it depends on. Opening a set changes nothing: it isn't a dependency of
-  anything, so none of it joins another set. On a read-only set, **Critique it in a new package** creates a
-  package of yours that depends on it, so that you can derive a contradiction from it in a set of your own.
-  (Revival asks DPM to create the package and fetch its dependencies.)
+  a name, a namespace, and what it depends on. Opening a set makes it a dependency of nothing, so none of it
+  joins another set. (Revival asks DPM to fetch a package's source, or to create a new package.)
 - The **Packages** view shows the trees of every open set together, so shared dependencies are visible as
   shared.
 - Only the narrower scopes (a module, a dependency) show one set on its own.
 
 ### Keeping a refutation
+
+This is how one shows that someone's beliefs are wrong. Step into their set, and derive a contradiction there,
+writing **inferences only**: an inference makes explicit what their set already holds, so it puts no words in
+their mouth. An axiom would add a belief they didn't state, so New theorem warns when one would be written in a
+copy of someone else's package (it doesn't refuse: what follows records it, as below).
 
 A theorem that proves `false` is a contradiction, drawn red with ⊥. In someone else's set it means their
 beliefs, perhaps together with ones you share, can't all be true. Your package can record that without
@@ -385,7 +390,10 @@ not_saving_lives_permitted : (\X. saves_lives X => permitted X) => false =
         (Saving_lives_permitted lie_saves_friend);
 ```
 
-It opens in New theorem, filled in, so you can rename it or reword its description before adding it, and
+Its description names the published packages it refutes by CID. If it rests on an axiom that was added in the
+copy rather than published, the description says so, and that package isn't named as refuted for it.
+
+It opens in New theorem, filled in, in the module you last wrote in, so you can change the module, rename it or reword its description before adding it, and
 Unilog checks it like anything else. If your set already holds every belief the contradiction rests on, there
 is nothing to keep: your own set proves `false`, and Revival says so. Because the refutation names the beliefs
 it refutes in its premises, adopting that package later would put a proof of `false` one step away in your own

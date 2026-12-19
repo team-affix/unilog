@@ -306,3 +306,4 @@ details.gen summary { cursor: pointer; font-size: 13px; color: var(--soft); padd
 .checks { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px }
 .checks label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; margin: 0 }
 .checks small { color: var(--soft); font-family: var(--mono); font-size: 12px }
+.status.warn { color: var(--fire) }

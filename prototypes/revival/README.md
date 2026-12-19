@@ -42,12 +42,16 @@ step.
   to import `Ethics.Core`, and then offers to fill in the proposition Unilog works out from the proof.
 - **+ New module**, in the left column: name it (say `Heron7f3a.Critiques`), describe it if you like, and it
   appears with no theorems yet. **+ New theorem here**, in its panel, starts a theorem in it.
-- **Two belief sets** are open: yours, and `Debate.Clash` (read only), each in a dashed box. Click the red ⊥ node
-  in `Debate.Clash`: it proves `false`. **Keep the refutation in my-beliefs** fills in New theorem with
-  `not_saving_lives_permitted`, built from that proof: Mill's belief, given Kant's, leads to a contradiction.
-  Add it, and your package records that without depending on Mill.
-- **+ Open or create**, in the left column: open another pinned package beside the others, or create a new
-  package of your own with chosen dependencies. **Close this belief set** is in its panel.
+- **Two belief sets** are open, each in a dashed box: yours, and a copy of `Debate.Clash`, someone else's
+  package. Both can be written to. Click the red ⊥ node in `Debate.Clash`: it proves `false`. **Keep the
+  refutation in my-beliefs** fills in New theorem with `not_saving_lives_permitted`, built from that proof:
+  Mill's belief, given Kant's, leads to a contradiction. Add it, and your package records that without
+  depending on Mill.
+- Or derive a contradiction yourself: work in `Debate.Clash`, add an inference such as
+  `wrong_excludes_permitted lie_is_wrong lie_is_permitted`, and keep the refutation from it. An axiom written
+  there gets a warning: it would be a belief the package's author didn't state.
+- **+ Open or create**, in the left column: open another pinned package beside the others (as a copy), or
+  create a new package of your own. **Discard changes** and **Close this belief set** are in a set's panel.
 - Search for `lying`, for the symbol `lies`, or for the pattern `wrong X`.
 - **Cards** shows the same theorems as cards.
 - **Packages**: the dependency graph, with pinned packages outside the tree around it. Drag those too.
