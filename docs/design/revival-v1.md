@@ -52,60 +52,91 @@ package used the same one, two of them couldn't be loaded together. When you cre
 suggests a random namespace (for example `Heron7f3a`). You can pick a pseudonym instead. Revival never
 suggests your real name.
 
+### What you believe
+
+**Everything in the package you have open, and in everything it depends on, transitively.** Every axiom and
+every theorem in every Unilog file reachable from the open package is a belief. There is no other kind.
+
+Two reasons settle it:
+
+- **Derivation forces it.** Anyone can infer a new theorem from what is in their dependencies, and the
+  theorem then sits in their own package, so they believe it. A theorem is only as good as the axioms it
+  rests on, so they believe those axioms too. Belief can't stop at the edge of the package.
+- **It is simple.** What you believe is exactly what is in your tree. Revival never has to guess, and you
+  never have to remember which parts of a dependency you meant.
+
+It holds for every package alike. Someone maintaining a mathematics library opens it in Revival, and what it
+shows as believed is that library and everything it builds on.
+
+**So you depend only on packages you accept entirely.** There is never a reason to depend on something you
+disagree with:
+
+- **Disagreeing needs no dependency.** A denial restates the proposition (`P => false`), and symbols are
+  global, so it means the same with or without the other package.
+- **Vocabulary needs no dependency.** Symbols are global too. You depend on a vocabulary package only if you
+  accept what it says about its symbols, such as "nothing is both wrong and permitted".
+- **Reasoning about a view you don't hold needs no dependency either.** State it conditionally. This holds
+  without believing Kant's rule, and rests on no axioms at all:
+
+  ```
+  if_kant_then_wrong : (\X. lies X => wrong X) => lies answering_the_murderer => wrong answering_the_murderer
+      = \K L. K L;
+  ```
+
+- **A package that shows that two others conflict**, such as `Debate.Clash`, believes a contradiction by
+  this rule, which is exactly what it demonstrates. Opened in Revival, it shows as a conflict. Nobody's
+  worldview depends on it.
+
+This also asks something of authors: publish small packages that each say one thing, so that people can
+accept exactly what they agree with.
+
 ### Stances are lines of Unilog
 
-Clicking Agree or Disagree on someone else's statement writes one line to `Stances.ul`:
+Clicking Agree or Disagree on a statement from a package you are browsing writes one line to `Stances.ul`:
 
 ```
 # Written by Revival. You can edit this file: Revival picks up every change you save.
-import Ethics.Kant;
-import Ethics.MurdererAtTheDoor;
 
-agree_lying_is_wrong = Ethics.Kant.lying_is_wrong;
-agree_lie_to_murderer = Ethics.MurdererAtTheDoor.lie_to_murderer;
+agree_lie_to_murderer : lies answering_the_murderer;
 disagree_lie_saves_friend : saves_lives answering_the_murderer => false;
 ```
 
 | You click | Revival writes | Which means |
 |---|---|---|
-| **Agree** | `agree_<name> = <Module>.<name>;`, plus the import, plus the package as a dependency | You hold this statement, as its author stated it. |
-| **Disagree** | `disagree_<name> : (<proposition>) => false;`, plus the package as a dependency | You hold that it is false. |
-| **No stance** | Removes the line, and any import nothing else needs | You hold neither. |
+| **Agree** | `agree_<name> : <proposition>;` | You hold this statement: not the rest of its package, and not its author's reasons. |
+| **Agree with the argument** (arguments only) | The argument and its premises, copied into your package (from `unilog proof --flat`) | You hold this argument and exactly the premises it uses. |
+| **Disagree** | `disagree_<name> : (<proposition>) => false;` | You hold that it is false. |
+| **Adopt package** | The package, as a dependency | You believe everything in it, and in everything it depends on. |
+| **No stance** | Removes the line | You hold neither. |
+
+Agree, Disagree and No stance add no dependency. Only **Adopt package** does, and before it does, Revival
+shows how many statements it would add (counting the package's own dependencies) and any conflict they would
+create with what you already believe.
 
 Switching between Agree and Disagree replaces one line with the other. **Undo** puts it back.
 
 **Revival reads stances back from the files, never from anywhere else.** For any statement *P*, your stance
 is:
 
-- **Agree** if some declaration in your package proves exactly *P* (Unilog's `find --exact`). This covers a
-  line Revival wrote, and also a belief you wrote yourself that says the same thing, under any name.
-- **Disagree** if some declaration in your package proves exactly *P* `=> false`.
+- **Agree** if some declaration in your package or its dependencies proves exactly *P* (Unilog's
+  `find --exact`). This covers a line Revival wrote, a belief you wrote yourself that says the same thing under
+  any name, and anything in a package you adopted.
+- **Disagree** if some such declaration proves exactly *P* `=> false`.
 - **Both:** a conflict, shown as one (below).
 - **No stance** otherwise.
 
 So the files are the only record. If you edit `Stances.ul` by hand, or write a matching belief in
 `Beliefs.ul`, your stances in Revival change to match.
 
-Agreeing with an **argument** (a statement someone proved from other statements) links to it, so you also take
-on what it rests on. The Agree button says so first: *"Agreeing with this also means agreeing with: for every X: if
-lies X, then wrong X; lies answering_the_murderer."* A second option, **Agree with the statement only**, writes it
-as your own belief instead (`agree_<name> : <proposition>;`), without taking on anyone's reasons.
+### Changing your mind
 
-### Depending on a package is not believing it
-
-Your package depends on every package you have taken a stance on, including those you disagreed with. That
-way your package carries what you were responding to, and opens the same way anywhere. But you can't
-believe everything in a package you depend on: you may depend on Kant's package only to disagree with it.
-
-So your beliefs are exactly:
-
-- the statements you agreed with, and your own beliefs;
-- everything those rest on: the premises of arguments you agreed with, and their premises in turn
-  (Unilog's `rests-on`).
-
-Revival shows the second kind as **held through** another belief: *"You hold this because you agreed with
-`lie_is_wrong`, which rests on it."* Everything else in your dependencies is there, and
-shown, but you hold no stance on it until you click.
+- **About a statement in your own package:** Revival flips or removes its line. If your own arguments use it,
+  they would no longer check, so Revival lists them first: *"2 of your arguments use this. Stop believing them
+  too?"* Removing a premise removes what was built on it, and **Undo** brings everything back.
+- **About a statement in a dependency:** a dependency can't be edited, since its content is its CID. Revival
+  offers to drop the package and keep the rest: it removes the dependency, and copies into your package every
+  other statement from it that you still hold, as a checklist with everything ticked. You end up believing
+  exactly what you did before, minus the one statement, and can then disagree with it.
 
 ## What you see
 
@@ -115,22 +146,22 @@ shown, but you hold no stance on it until you click.
 ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
 │  Revival   my-beliefs (Heron7f3a)        [ Search statements…           ]   +   Publish (3)    │
 ├──────────────────────┬─────────────────────────────────────────────┬───────────────────────────┤
-│  SHOW                │  Ethics.Kant  ·  from QmKant…               │  lying_is_wrong           │
+│  SHOW                │  Ethics.Kant  ·  dependency QmKant…         │  lying_is_wrong           │
 │  ● What I believe 12 │  ╭──────────────────────╮                   │  ─────────────────────    │
 │  ○ Conflicts       1 │  │ For every X: if      │                   │  For every X: if lies X,  │
 │  ○ Follows from    2 │  │ lies X, then wrong X │                   │  then wrong X.            │
-│    my beliefs        │  │ ✓ Agree              │                   │  Ethics.Kant · QmKant…    │
-│                      │  ╰──────────────────────╯                   │                           │
-│  MY PACKAGE          │  Ethics.MurdererAtTheDoor  ·  from QmShared…│  [✓ Agree] [Disagree]     │
-│    Heron7f3a.Beliefs │  ╭──────────────────────╮ ╭──────────────╮  │  [No stance]              │
-│    Heron7f3a.Stances │  │ lies answering_the_  │ │ saves_lives  │  │                           │
-│                      │  │ murderer             │ │ answering_…  │  │  SUPPORTS                 │
-│  DEPENDENCIES        │  │ ✓ Agree              │ │ ✗ Disagree   │  │  · wrong answering_the_   │
-│    Ethics (QmKant…)  │  ╰──────────────────────╯ ╰──────────────╯  │    murderer  (follows)    │
-│    Ethics (QmShared…)│                                             │  CONFLICTS  none          │
-│                      │  Heron7f3a.Beliefs                          │                           │
-│  BROWSING            │  ╭──────────────────────╮                   │  Show source ▸            │
-│    Mill (QmMill…)    │  │ For every X: if      │                   │                           │
+│    my beliefs        │  │ ✓ Adopted            │                   │  Ethics.Kant · QmKant…    │
+│                      │  ╰──────────────────────╯                   │  Believed: you adopted    │
+│  MY PACKAGE          │  Heron7f3a.Stances                          │  its package.             │
+│    Heron7f3a.Beliefs │  ╭──────────────────────╮ ╭──────────────╮  │                           │
+│    Heron7f3a.Stances │  │ lies answering_the_  │ │ saves_lives  │  │  [Drop the package…]      │
+│                      │  │ murderer             │ │ answering_…  │  │                           │
+│  DEPENDENCIES        │  │ ✓ Agree              │ │ ✗ Disagree   │  │  SUPPORTS                 │
+│    Ethics (QmKant…)  │  ╰──────────────────────╯ ╰──────────────╯  │  · wrong answering_the_   │
+│                      │                                             │    murderer  (follows)    │
+│  BROWSING            │  Heron7f3a.Beliefs                          │  CONFLICTS  none          │
+│    Ethics (QmShared…)│  ╭──────────────────────╮                   │                           │
+│    Mill (QmMill…)    │  │ For every X: if      │                   │  Show source ▸            │
 │                      │  │ harms X, then wrong X│                   │                           │
 │                      │  │ ✓ Mine               │                   │                           │
 │                      │  ╰──────────────────────╯                   │                           │
@@ -138,7 +169,8 @@ shown, but you hold no stance on it until you click.
 ```
 
 - **Left: what to show.** Scopes, so that a large belief set stays readable:
-  - **What I believe**: every statement you hold, grouped by package and module. This is the default.
+  - **What I believe**: everything in your package and its dependencies, grouped by package and module.
+    This is the default.
   - **Conflicts** and **Follows from my beliefs** (below).
   - **My package**, each **dependency** and each package you're **browsing**, down to single modules.
 - **Middle: statements as bubbles,** rounded cards in sections, one section per module, headed by its
@@ -146,11 +178,11 @@ shown, but you hold no stance on it until you click.
 
   | Card | Stance |
   |---|---|
-  | Solid green, ✓ Agree | You agreed with it. |
   | Solid green, ✓ Mine | Your own belief, from the + card or an editor. |
-  | Green outline | Held through another belief. |
+  | Solid green, ✓ Agree | You agreed with it, so it's in your package. |
+  | Green outline, ✓ Adopted | In a package you depend on, so you believe it. |
   | Solid red, ✗ Disagree | You disagreed with it. |
-  | Grey | No stance. |
+  | Grey | In a package you are browsing, and no stance. |
   | Amber mark | Part of a conflict. |
 
   Arguments carry a small "∴ 2 premises" mark. Selecting a card dims everything except what it rests on
@@ -246,8 +278,8 @@ packages you were browsing. They save time, and losing them loses nothing.
 
 In version 1:
 
-- **Open a package by CID** to browse it. Browsing changes nothing in your package. Taking a stance on one of
-  its statements adds it as a dependency.
+- **Open a package by CID** to browse it. Browsing changes nothing in your package. A stance on one of its
+  statements writes a line in yours, and only **Adopt package** makes it a dependency.
 - **Browse a server:** a list of packages that the servers you've configured keep, newest first, with
   search by symbol and text.
 
@@ -317,9 +349,14 @@ Not in version 1. When it comes:
 
 - Loading a project from a `SourceProvider` as a library (mostly there: `Workspace` and the commands are
   exported), with each declaration's proposition, source positions, `rests-on` and exact comparison.
+- Loading **every** module in the package and its dependencies, not only those reached by imports, since
+  everything in the tree is believed. Today `unilog check` follows imports from the modules it is told to
+  check.
+- For **Agree with the argument**: copying an argument with its premises into another module, renaming what
+  would clash. `unilog proof --flat` already lists everything a proof relies on, in order.
 - The readable rendering of a proposition ("for every X: if …, then …").
 - Two dependencies providing the same module are an error today. Until Unilog can tell them apart, Revival
-  must refuse a stance that would add such a dependency, and say why.
+  must refuse to adopt a package that would add such a dependency, and say why.
 
 **DPM**
 
@@ -335,8 +372,9 @@ Each step can be used on its own:
 
 1. **Viewer.** Open a package folder, show cards by package and module, the detail panel, scopes, and live
    reload when files are saved.
-2. **Stances.** Agree, Disagree and No stance, written to `Stances.ul`. Stances read back from the files.
-   Held-through beliefs. Dependencies added with DPM.
+2. **Stances.** Agree, Disagree and No stance, written to `Stances.ul`, and stances read back from the
+   files. Adopting and dropping packages with DPM. Changing your mind, including about a statement in a
+   dependency.
 3. **The + card.** Writing beliefs and arguments, with symbol suggestions.
 4. **Conflicts and consequences.** The three kinds of conflict, and what follows from your beliefs, including
    the simple search.
@@ -344,9 +382,5 @@ Each step can be used on its own:
 
 ## Open questions
 
-1. **Agreeing with an argument.** Link to it, taking on its premises (recommended, and what the main button
-   does), or restate only its conclusion.
-2. **Namespaces.** A random one by default (recommended, for privacy) or a pseudonym the user picks.
-3. **Removing dependencies.** Keep a dependency after its last stance is removed, or offer to drop it
-   (recommended: offer).
-4. **Electron or Tauri**, and bundling DPM, Unilog and an IPFS node (open decisions in [the main design](revival.md#open-decisions)).
+1. **Namespaces.** A random one by default (recommended, for privacy) or a pseudonym the user picks.
+2. **Electron or Tauri**, and bundling DPM, Unilog and an IPFS node (open decisions in [the main design](revival.md#open-decisions)).
