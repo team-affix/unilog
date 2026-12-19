@@ -107,8 +107,12 @@ code, textarea, input { font-family: var(--mono) }
 .arrowhead { fill: var(--edge) }
 .arrowhead.hl { fill: var(--fire) }
 .hull circle { fill: var(--c); fill-opacity: .05; stroke: var(--c); stroke-opacity: .3; stroke-width: 1.2; stroke-dasharray: 2 6; stroke-linecap: round }
-.hull text { fill: var(--c); font: 600 13px Inter, system-ui, sans-serif; paint-order: stroke; stroke: var(--bg); stroke-width: 4px }
+.hull circle { pointer-events: none }
+.hull-label { fill: var(--c); font: 600 13px Inter, system-ui, sans-serif; paint-order: stroke; stroke: var(--bg); stroke-width: 4px; cursor: pointer; outline: none }
 .hull.mine circle { fill-opacity: .07 }
+.hull-label:hover, .hull-label:focus-visible { text-decoration: underline; font-weight: 700 }
+.hull.on circle { stroke-opacity: .9; stroke-width: 2; stroke-dasharray: none; fill-opacity: .1 }
+.hull-label.on { font-weight: 700 }
 .node { cursor: pointer; transition: opacity .2s }
 .node .body { transition: transform .15s ease-out }
 .node:hover .body, .node:focus-visible .body { transform: scale(1.18) }
@@ -194,6 +198,11 @@ body.composing #stage .node { cursor: copy }
 .badge.inf { border: 2px solid var(--c); color: var(--c) }
 .badge.browse { border: 2px dashed var(--soft); color: var(--soft) }
 .badge.root { background: var(--fire); color: #fff }
+.badge.mod { border: 2px solid var(--ink); color: var(--ink) }
+code.modname { font-size: 19px; overflow-wrap: anywhere }
+.chips { display: flex; flex-wrap: wrap; gap: 6px }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 99px; padding: 3px 11px; min-height: 32px; font: 13px var(--mono) }
+.chip:hover { border-color: var(--ink) }
 p.desc { white-space: pre-line; margin: -4px 0 12px; font-size: 15px; color: var(--ink); border-left: 3px solid var(--line); padding-left: 10px }
 .formal { display: flex; gap: 8px; align-items: flex-start; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 0 0 12px }
 .formal code { flex: 1; font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap }

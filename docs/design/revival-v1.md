@@ -192,7 +192,11 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
   pull, and theorems gather in regions by module. Regions nest by the module's dotted name: `Ethics.Kant`
   and `Ethics.Core` are circles inside an `Ethics` circle, even when they come from different packages, and a
   name part with a single module under it is folded into it (`Logic.Prelude` is one circle). A node's colour
-  says which package it comes from. Drag a node and its neighbours
+  says which package it comes from. Each region's name is clickable: it opens the module in the right-hand
+  panel (its package and file, what it imports and what imports it, its theorems, and **Show only this
+  module**). Clicking a name part like `Ethics` shows the modules under it, which can come from several
+  packages: a package can hold several modules, and modules that share a name part can come from different
+  packages. Drag a node and its neighbours
   follow; drag the background to pan; scroll to zoom. Axioms are solid dots, inferences are rings marked ∴,
   and a node grows with how much uses it. Hovering shows the statement in words. Selecting one lights up what
   it rests on and what uses it, and fades the rest. Theorems outside the current scope that link into it are

@@ -18,6 +18,7 @@
     scope: { kind: 'all' }, // all | module | package | browse
     kindFilter: 'all',
     sel: null, // selected theorem's key
+    modSel: null, // selected module (or name part, like Ethics), from a region's label
     pkgSel: MINE,
     loaded: null, // the last load that checked
     browse: new Map(), // package name -> its load, for packages outside the tree
@@ -166,7 +167,7 @@
 
   function inScope(d) {
     const s = state.scope;
-    if (s.kind === 'module') return d.module === s.name;
+    if (s.kind === 'module') return d.module === s.name || d.module.startsWith(`${s.name}.`);
     if (s.kind === 'package' || s.kind === 'browse') return pkgOf(d) === s.name;
     return true;
   }
@@ -194,7 +195,12 @@
   function scopeTitle() {
     const s = state.scope;
     if (s.kind === 'all') return ['Complete belief set', `Everything ${MINE} holds: its own theorems, and everything in the packages it depends on.`];
-    if (s.kind === 'module') return [s.name, `A module of ${MINE}.`];
+    if (s.kind === 'module') {
+      const pkgs = [...new Set(state.loaded.decls.filter((d) => underModule(d, s.name)).map(pkgOf))];
+      const mods = new Set(state.loaded.decls.filter((d) => underModule(d, s.name)).map((d) => d.module));
+      const what = mods.size === 1 && mods.has(s.name) ? 'A module' : `${mods.size} modules under this name`;
+      return [s.name, pkgs.length === 1 && pkgs[0] === MINE ? `${what} of ${MINE}.` : `${what}, from ${pkgs.length === 1 ? 'one package' : `${pkgs.length} packages`}.`];
+    }
     if (s.kind === 'package') return [titleOf(s.name), `A dependency, so all of it is in the set: deps/${cidOf(s.name)}`];
     return [titleOf(s.name), `Pinned on this computer (${cidOf(s.name)}) but not a dependency: nothing here is in the set.`];
   }
@@ -237,6 +243,7 @@
       make('text', { class: 'label', y: n.r + 14 }, g).textContent = d.name;
     },
     onClick: (id) => (id ? pick(id) : state.form ? null : select(null)),
+    onGroupClick: (id) => { if (!state.form) selectModule(id); },
     onHover: tip,
   });
 
@@ -266,6 +273,14 @@
     const modsUnder = (t) => [...(t.mod ? [t.path] : []), ...t.kids.flatMap(modsUnder)];
     const groups = [];
     const anchors = new Map();
+    const count = new Map();
+    for (const d of decls) count.set(d.module, (count.get(d.module) || 0) + 1);
+    const spread = (t) => (t.kids.length > 1 || t.mod ? 40 + 20 * t.kids.length : 0);
+    // Roughly how big a region will be, so that regions start far enough apart.
+    const size = (t) => {
+      const own = 24 + 16 * Math.sqrt(t.mod ? count.get(t.path) || 0 : 0);
+      return t.kids.length ? Math.max(own, spread(t) * 1.2 + Math.max(...t.kids.map(size)) + 20) : own;
+    };
     const visit = (t, parent, x, y) => {
       const pkgs = new Set(modsUnder(t).map((m) => pkgOfModule.get(m)));
       const one = pkgs.size === 1 ? [...pkgs][0] : null;
@@ -276,7 +291,7 @@
       });
       anchors.set(t.path, { x, y, s: 1 });
       const n = t.kids.length;
-      const rr = n > 1 || t.mod ? 40 + 20 * n : 0;
+      const rr = spread(t);
       t.kids.forEach((k, i) => {
         const a = (i / n) * 2 * Math.PI - Math.PI / 2 + 0.3;
         visit(k, t, x + rr * Math.cos(a) * 1.2, y + rr * Math.sin(a));
@@ -287,7 +302,7 @@
     const centre = top.find(isMine) || (top.length === 1 ? top[0] : null);
     const ring = top.filter((t) => t !== centre);
     if (centre) visit(centre, null, 0, 0);
-    const R = ring.length ? 200 + 40 * ring.length : 0;
+    const R = ring.length ? Math.max(200 + 40 * ring.length, (centre ? size(centre) : 0) + Math.max(...ring.map(size)) + 40) : 0;
     ring.forEach((t, i) => {
       const a = (i / ring.length) * 2 * Math.PI - Math.PI / 2 + (centre ? 0.5 : 0);
       visit(t, null, R * Math.cos(a) * 1.3, R * Math.sin(a));
@@ -326,6 +341,12 @@
   function highlightGraph() {
     const L = currentLoad();
     const off = new Set(L.decls.filter((d) => state.kindFilter !== 'all' && d.kind !== state.kindFilter).map((d) => d.key));
+    tgraph.markGroup(state.sel ? null : state.modSel);
+    if (!state.sel && state.modSel) {
+      // A module is selected: its theorems stay lit, and so does what they link to.
+      const lit = new Set(L.decls.filter((d) => underModule(d, state.modSel)).map((d) => d.key));
+      return tgraph.highlight('', lit, off);
+    }
     tgraph.highlight(state.sel, new Set(related(L).keys()), off);
   }
 
@@ -379,11 +400,69 @@
       (d.desc ? `<span class="desc">${esc(d.desc)}</span>` : '') + `<span class="nm">${esc(d.name)}</span></button>`;
   }
 
+  // ---------- Side panel: a module ----------
+
+  const underModule = (d, m) => d.module === m || d.module.startsWith(`${m}.`);
+
+  function selectModule(m) {
+    state.modSel = state.modSel === m && !state.sel ? null : m;
+    state.sel = null;
+    highlightGraph();
+    renderSide();
+  }
+
+  /** A module, or a name part like Ethics with modules under it: where it comes from, what it imports, its theorems. */
+  function renderModuleSide(m) {
+    const L = currentLoad();
+    const decls = L.decls.filter((d) => underModule(d, m));
+    const mods = [...new Set(decls.map((d) => d.module))].sort();
+    const own = decls.filter((d) => d.module === m);
+    const isModule = own.length > 0 || mods.length === 1 && mods[0] === m;
+    const pkgs = [...new Set(decls.map(pkgOf))];
+    const ax = decls.filter((d) => d.kind === 'axiom').length;
+    const pkgLine = (p) => `${dot(p)}${p === MINE ? `${esc(MINE)} (this package)` : `<code>${esc(shortCid(p))}</code>`}`;
+    const link = (d) => `<li><button type="button" data-key="${esc(d.key)}">${dot(pkgOf(d))}<span>${reading(d.prop)}<small>${esc(d.name)}${d.kind === 'axiom' ? '' : ' · ∴'}</small></span></button></li>`;
+    let body = '';
+    if (isModule) {
+      const d0 = own[0] || decls[0];
+      const text = L.files[d0.file];
+      const lines = text.split('\n');
+      const head = [];
+      for (const l of lines) { if (/^\s*#/.test(l)) head.push(l.replace(/^\s*# ?/, '')); else if (l.trim()) break; else if (head.length) head.push(''); }
+      // The comment at the top of the file describes the module, unless it is the first theorem's description.
+      const firstDesc = own.length ? own.reduce((a, b) => (a.line < b.line ? a : b)).desc : '';
+      const about = head.join('\n').trim();
+      const imports = importsOf(text);
+      const importedBy = [...new Set(L.decls.filter((d) => importsOf(L.files[d.file]).includes(m)).map((d) => d.module))];
+      const modBtn = (x) => `<button type="button" class="chip" data-module="${esc(x)}">${esc(x)}</button>`;
+      body =
+        (about && about !== firstDesc ? `<p class="desc">${esc(about)}</p>` : '') +
+        `<dl class="facts"><dt>Package</dt><dd>${pkgs.map(pkgLine).join('<br>')}</dd><dt>File</dt><dd><code>${esc(relFile(d0.file))}</code></dd>` +
+        `<dt>Axioms</dt><dd>${ax}</dd><dt>Inferences</dt><dd>${decls.length - ax}</dd></dl>` +
+        `<h3>Imports</h3>${imports.length ? `<div class="chips">${imports.map(modBtn).join('')}</div>` : '<p class="note">Nothing.</p>'}` +
+        `<h3>Imported by</h3>${importedBy.length ? `<div class="chips">${importedBy.map(modBtn).join('')}</div>` : '<p class="note">No module in what is loaded.</p>'}`;
+    } else {
+      body =
+        `<p class="note">Not a module itself: a name that ${mods.length} modules share. Modules with one name can come from different packages.</p>` +
+        `<dl class="facts"><dt>Modules</dt><dd><div class="chips">${mods.map((x) => `<button type="button" class="chip" data-module="${esc(x)}">${esc(x.slice(m.length + 1))}</button>`).join('')}</div></dd>` +
+        `<dt>Packages</dt><dd>${pkgs.map(pkgLine).join('<br>')}</dd><dt>Axioms</dt><dd>${ax}</dd><dt>Inferences</dt><dd>${decls.length - ax}</dd></dl>`;
+    }
+    const mineModule = isModule && pkgs.length === 1 && pkgs[0] === MINE && state.scope.kind !== 'browse';
+    $('side').innerHTML =
+      `<div class="side-head"><span class="badge mod">${isModule ? 'Module' : 'Modules'}</span><span class="grow"></span>` +
+      `<button type="button" class="x" data-act="close" aria-label="Close">×</button></div>` +
+      `<h2><code class="modname">${esc(m)}</code></h2>` + body +
+      `<div class="btn-row">${state.scope.kind === 'module' && state.scope.name === m ? '' : `<button type="button" class="primary" data-act="scope-module" data-name="${esc(m)}">Show only ${isModule ? 'this module' : 'these modules'}</button>`}` +
+      (mineModule ? `<button type="button" class="ghost" data-act="new-in" data-name="${esc(m)}">+ New theorem here</button>` : '') + `</div>` +
+      `<h3>${decls.length} theorem${decls.length === 1 ? '' : 's'}</h3><ul class="links">${decls.map(link).join('')}</ul>`;
+  }
+
   // ---------- Side panel: a theorem ----------
 
   function renderSide() {
     if (state.form) return; // the form stays as it is while it is open
     $('side').scrollTop = 0;
+    if (!state.sel && state.modSel) return renderModuleSide(state.modSel);
     const L = currentLoad();
     const d = state.sel && L.byKey.get(state.sel);
     if (!d) {
@@ -851,6 +930,7 @@
       render(true);
     } else {
       state.sel = state.sel === key ? null : key;
+      state.modSel = null;
       if (state.mode === 'graph') highlightGraph();
       else renderCards();
       renderSide();
@@ -865,7 +945,13 @@
     if (a === 'copy-in') openForm('new', currentLoad().byKey.get(state.sel));
     if (a === 'cancel') closeForm();
     if (a === 'delete') deleteTheorem(el);
-    if (a === 'close') select(null);
+    if (a === 'close') { state.modSel = null; select(null); }
+    if (a === 'scope-module') { state.scope = { kind: 'module', name: el.dataset.name }; render(true); }
+    if (a === 'new-in') {
+      openForm('new');
+      $('f-module').value = el.dataset.name;
+      checkForm();
+    }
     if (a === 'reset') {
       state.files = { ...sample.mine.files };
       persist();
@@ -899,8 +985,10 @@
       return select(t.dataset.key);
     }
     if (t.dataset.key) return pick(t.dataset.key);
+    if (t.dataset.module) return selectModule(t.dataset.module);
     if (t.dataset.scope) {
       state.scope = { kind: t.dataset.scope, name: t.dataset.name };
+      state.modSel = null;
       if (!state.form) state.sel = null;
       return render(true);
     }
