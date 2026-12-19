@@ -236,6 +236,9 @@ AI, and never a format of its own that the command line can't read.
 
 ## The interface
 
+Superseded by [the Revival experience](revival-experience.md), which works out what users see, the user
+stories, and what Revival detects. The notes below were the first sketch.
+
 The aim is that someone who has never read Unilog can follow and join a debate, and someone who has can see
 every step.
 
