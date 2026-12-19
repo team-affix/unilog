@@ -15,16 +15,19 @@ document, this one wins.
    demanded by governments. A system for honest belief can't send people's beliefs there. Version 1 has no
    AI at all. A later version may let users plug in a model of their own choosing, including one on their
    own computer ([below](#ai-later)).
-3. **A folder is the whole state.** Revival opens a folder, and everything it knows about what you believe is
-   in the Unilog files in it. Revival stores nothing else that matters. Open the same folder on another
-   computer, and Revival shows exactly the same thing.
-4. **Files are all it needs.** Viewing and editing beliefs need neither DPM nor IPFS. When DPM is installed,
-   Revival uses it for publishing and for adopting packages by CID. Any version control, or none, works
-   alongside, because Revival only ever sees files.
-5. **Files and Revival are two views of the same thing.** Whatever you do in Revival is written into the
+3. **Revival works on DPM packages.** DPM (the Distributed Package Manager) was built for Unilog: a package
+   can be held by many nodes and registries at once, so ideas someone wants gone are hard to eradicate.
+   Revival opens the source folder of a DPM package, and relies on DPM's layout.
+4. **The package is the whole state.** Everything Revival knows about what you believe is in the package's
+   Unilog files. Revival stores nothing else that matters. Open the same package on another computer, and
+   Revival shows exactly the same thing.
+5. **Most of Revival works offline, without DPM or IPFS.** Viewing, searching, taking stances, writing
+   beliefs and finding conflicts need only the files. Publishing and fetching need DPM and a running IPFS
+   node (Kubo), and Revival says so when they're missing. Version control is up to the user.
+6. **Files and Revival are two views of the same thing.** Whatever you do in Revival is written into the
    Unilog files, and whatever you save to the files from an editor shows up in Revival at once. Nobody has
    to leave Revival, and nobody is stopped from using an editor.
-6. **Private until published.** No accounts, no telemetry. Nothing leaves your computer until you publish.
+7. **Private until published.** No accounts, no telemetry. Nothing leaves your computer until you publish.
 
 ## Two kinds of use
 
@@ -36,52 +39,47 @@ Revival is for two things, and anyone can do both:
 
 Both happen on the same screen. There is no separate creator mode.
 
-## Your belief folder
+## Your belief package
 
-Revival opens a folder. Any folder of Unilog files works: a DPM package, a git repository, or a plain folder.
-The suggested layout:
+Revival opens the source folder of a DPM package:
 
 ```
 my-beliefs/
-├── unilog.json          { "roots": [".", "deps/*"], "check": ["Ana"] }  (optional)
+├── (DPM's manifest)     the package's dependencies, by CID
+├── unilog.json          { "roots": [".", "deps/*"], "check": ["Ana"] }
 ├── Ana/
 │   ├── Beliefs.ul       beliefs you wrote yourself: the + card adds them here
 │   └── Stances.ul       your Agree and Disagree on other people's statements
-├── (DPM's manifest)     only if the folder is a DPM package
-└── deps/<cid>/…         packages you adopted, installed by DPM
+└── deps/<cid>/…         the packages it depends on, installed by DPM
 ```
 
-`unilog.json` says where Unilog looks up modules for imports. Without one, the folder itself is the only
-root, as for `unilog check <dir>`.
+Revival expects this layout: the package's own modules, and its dependencies in `deps/`. Each package's
+manifest says what it depends on, which is how Revival draws the dependency tree.
 
 `Ana` is your **namespace**: the name of your modules. Module names are global, so if everyone used the same
-one, two people's beliefs couldn't be loaded together. When you create a belief folder, Revival suggests a
+one, two people's beliefs couldn't be loaded together. When you create a belief package, Revival suggests a
 random namespace (for example `Heron7f3a`). You can pick a pseudonym instead. Revival never suggests your real
 name.
 
 ### What you believe
 
-**Every axiom and every theorem in every Unilog file anywhere inside the folder Revival has open.** There is
-no other kind of belief. Hidden folders, such as `.git`, are skipped.
-
-For a DPM package, this is the package and everything it depends on, transitively, because DPM installs
-dependencies inside the package folder. So the rule needs no knowledge of packages, and it gives the same
-answer either way.
+**Everything in the package you have open, and in everything it depends on: every axiom and every theorem in
+every Unilog file in the package folder, `deps/` included.** There is no other kind of belief. Hidden
+folders, such as `.git`, are skipped.
 
 Two reasons settle it:
 
 - **Derivation forces it.** Anyone can infer a new theorem from what is in their dependencies, and the
-  theorem then sits in their own folder, so they believe it. A theorem is only as good as the axioms it
+  theorem then sits in their own package, so they believe it. A theorem is only as good as the axioms it
   rests on, so they believe those axioms too. Belief can't stop at the edge of their own files.
-- **It is simple.** What you believe is exactly what is in the folder. Revival never has to guess, and you
+- **It is simple.** What you believe is exactly what is in your tree. Revival never has to guess, and you
   never have to remember which parts of a dependency you meant.
 
-It holds for every folder alike. Someone maintaining a mathematics library opens it in Revival, and what it
+It holds for every package alike. Someone maintaining a mathematics library opens it in Revival, and what it
 shows as believed is that library and everything it builds on.
 
-**So a folder holds only what its owner accepts entirely.** You adopt a package (by depending on it, or by
-copying it in) only if you accept all of it, and there is never a reason to adopt something you disagree
-with:
+**So you depend only on packages you accept entirely.** There is never a reason to depend on something you
+disagree with:
 
 - **Disagreeing needs no dependency.** A denial restates the proposition (`P => false`), and symbols are
   global, so it means the same with or without the other package.
@@ -116,9 +114,9 @@ disagree_lie_saves_friend : saves_lives answering_the_murderer => false;
 | You click | Revival writes | Which means |
 |---|---|---|
 | **Agree** | `agree_<name> : <proposition>;` | You hold this statement: not the rest of its package, and not its author's reasons. |
-| **Agree with the argument** (arguments only) | The argument and its premises, copied into your folder (from `unilog proof --flat`) | You hold this argument and exactly the premises it uses. |
+| **Agree with the argument** (arguments only) | The argument and its premises, copied into your package (from `unilog proof --flat`) | You hold this argument and exactly the premises it uses. |
 | **Disagree** | `disagree_<name> : (<proposition>) => false;` | You hold that it is false. |
-| **Adopt package** | The package, in the folder: with DPM, as a dependency by CID; without it, by copying the package's folder in | You believe everything in it, and in everything it depends on. |
+| **Adopt package** | The package, as a dependency (with DPM) | You believe everything in it, and in everything it depends on. |
 | **No stance** | Removes the line | You hold neither. |
 
 Agree, Disagree and No stance add no dependency. Only **Adopt package** does, and before it does, Revival
@@ -130,7 +128,7 @@ Switching between Agree and Disagree replaces one line with the other. **Undo** 
 **Revival reads stances back from the files, never from anywhere else.** For any statement *P*, your stance
 is:
 
-- **Agree** if some declaration anywhere in the folder proves exactly *P* (Unilog's
+- **Agree** if some declaration in your package or its dependencies proves exactly *P* (Unilog's
   `find --exact`). This covers a line Revival wrote, a belief you wrote yourself that says the same thing under
   any name, and anything in a package you adopted.
 - **Disagree** if some such declaration proves exactly *P* `=> false`.
@@ -145,15 +143,17 @@ So the files are the only record. If you edit `Stances.ul` by hand, or write a m
 - **About a statement in your own files:** Revival flips or removes its line. If your own arguments use it,
   they would no longer check, so Revival lists them first: *"2 of your arguments use this. Stop believing them
   too?"* Removing a premise removes what was built on it, and **Undo** brings everything back.
-- **About a statement in a DPM dependency:** it can't be edited, since its content is its CID. Revival
-  offers to drop the package and keep the rest: it removes the dependency, and copies into your folder every
+- **About a statement in a dependency:** it can't be edited, since its content is its CID. Revival
+  offers to drop the package and keep the rest: it removes the dependency, and copies into your package every
   other statement from it that you still hold, as a checklist with everything ticked. You end up believing
-  exactly what you did before, minus the one statement, and can then disagree with it. A package copied in
-  without DPM is ordinary files, and is edited like your own.
+  exactly what you did before, minus the one statement, and can then disagree with it.
 
 ## What you see
 
 ### The main window
+
+Revival has two views, switched at the top of the window: **Beliefs**, the statements themselves (below), and
+**Packages**, the packages they come from ([below](#packages)).
 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────────────┐
@@ -182,7 +182,7 @@ So the files are the only record. If you edit `Stances.ul` by hand, or write a m
 ```
 
 - **Left: what to show.** Scopes, so that a large belief set stays readable:
-  - **What I believe**: everything in your folder, grouped by package and module.
+  - **What I believe**: everything in your package and its dependencies, grouped by package and module.
     This is the default.
   - **Conflicts** and **Follows from my beliefs** (below).
   - **My package**, each **dependency** and each package you're **browsing**, down to single modules.
@@ -192,7 +192,7 @@ So the files are the only record. If you edit `Stances.ul` by hand, or write a m
   | Card | Stance |
   |---|---|
   | Solid green, ✓ Mine | Your own belief, from the + card or an editor. |
-  | Solid green, ✓ Agree | You agreed with it, so it's in your folder. |
+  | Solid green, ✓ Agree | You agreed with it, so it's in your package. |
   | Green outline, ✓ Adopted | In a package you depend on, so you believe it. |
   | Solid red, ✗ Disagree | You disagreed with it. |
   | Grey | In a package you are browsing, and no stance. |
@@ -232,7 +232,7 @@ Clicking **+** opens a rounded card:
   and not taken in the module.
 - **I believe** is the proposition, in Unilog. Under it, as you type: how the card will read, whether it is
   well formed (errors in plain words), and the symbols it uses.
-- **Symbols.** Typing suggests symbols that are already in use, from your folder and everything loaded, with
+- **Symbols.** Typing suggests symbols that are already in use, from your package and everything loaded, with
   how widely each is used. A symbol used nowhere else is marked **new**, and one that looks like a typo of an
   existing one gets *"Did you mean `wrong`?"* Shared symbols are what let beliefs meet, so this matters, and
   it needs no AI.
@@ -248,9 +248,9 @@ what I believe instead**.
 
 ### Search
 
-One search box, at the top of the window (also **Ctrl+K**), over everything loaded: your folder, and any
-folder or package you're browsing. Choosing a result selects its card. Results are grouped by how they
-matched:
+One search box, at the top of the window (also **Ctrl+K**), over everything loaded: your package and its
+dependencies, and any package you're browsing. Choosing a result selects its card. Results are grouped by how
+they matched:
 
 - **Names:** declarations whose name contains the words (`lying` finds `lying_is_wrong`), and modules and
   packages by name.
@@ -290,72 +290,94 @@ Statements you haven't taken a stance on that follow from what you hold:
   falsely is wrong*. This is a small, bounded search, not AI, and every proof it finds is checked by Unilog
   before it is shown.
 
-Each comes with **Agree** and **Disagree**. Agreeing writes the proof into your folder, so it is part of the
+Each comes with **Agree** and **Disagree**. Agreeing writes the proof into your package, so it is part of the
 record. Disagreeing creates a conflict, which shows you which premise you'd have to give up. Going back and
 forth like this is how someone refines their view without writing anything.
+
+### Packages
+
+A view of the packages themselves, drawn as a graph you can move around in, not a list:
+
+```
+                 ON THIS COMPUTER (pinned, not in your tree)
+                     ○ Mill.Ethics        ○ Physics.Basics
+                          ○ Debate.Clash          ○ Arith.Peano
+
+    ┌────────────────────┐
+    │  ◉ my-beliefs      │──────▶ ● Ethics.Kant ───────▶ ● Ethics.Core
+    │    Heron7f3a       │                                  ▲
+    │    14 statements   │──────▶ ● Logic.Prelude           │
+    └────────────────────┘──────▶ ● Ethics.Scenarios ────────┘
+                                     ⚠ 1 conflict
+```
+
+- **Your tree.** The open package is the root, and every package it depends on is a node, with arrows from
+  each package to what it depends on. Every node in the tree is believed. A node's size shows how many
+  statements it holds, and a mark shows any conflict in it.
+- **On this computer.** Packages pinned in your local IPFS node that aren't in your tree float around it,
+  dimmed: things you have, but don't believe. This part needs Kubo running. Without it, Revival shows your
+  tree only.
+- **Selecting a package** opens its details: name and CID, its modules, how many beliefs and arguments it
+  holds, what it depends on, which packages in your tree depend on it, any conflict involving it, and its
+  statements as cards.
+- **Actions:** **Browse** (its statements, without believing them), **Adopt** (drag it into your tree, or the
+  button: shows what it would add, then installs it with DPM), **Drop** (with the offer to keep the rest of
+  what it says), **Open in Revival** (make it the root), and **Copy CID**.
+- **Zooming in** on a package shows its modules as nodes, and zooming into a module shows its statements, so
+  the same map goes from your whole tree down to a single belief.
 
 ### Starting, opening and moving
 
 The first screen offers:
 
-- **Create a new belief folder:** choose a folder and a namespace.
-- **Open a folder:** any folder of Unilog files.
-- **Open by CID** (with DPM): Revival fetches a published package and its dependencies into a folder you choose.
+- **Create a new belief package:** choose a folder and a namespace.
+- **Open a package:** a package source folder on disk.
+- **Open by CID** (with DPM): Revival fetches a published package and its dependencies into a folder you
+  choose.
 
-Since the folder is the whole state, moving to another computer means opening the folder there: a copy (a USB
-stick or git work fine), or its CID, once published.
+Since the package is the whole state, moving to another computer means opening it there: a copy of the folder
+(a USB stick or git work fine), or its CID, once published.
 
 Revival may also keep caches, such as verdicts already computed, the last CID it published, and which
 packages you were browsing. They save time, and losing them loses nothing.
 
 ### Finding statements to respond to
 
-In version 1:
+In version 1, **browse a package** from the packages view: one pinned on your computer, another package folder
+on disk, or (with DPM) one fetched by CID into Revival's cache. Nothing you browse is believed, and browsing
+changes nothing in your package. A stance on one of its statements writes a line in yours. Only **Adopt**
+makes it a dependency.
 
-- **Browse a folder:** open any other folder of Unilog files beside yours, read-only. Nothing in it is
-  believed, and browsing changes nothing in your folder. A stance on one of its statements writes a line in
-  yours. Only **Adopt package** brings the package itself in.
-- **Browse by CID** (with DPM): DPM fetches the package into Revival's cache, outside your folder, and it is
-  browsed like any other folder.
-
-Later: browsing over IPFS directly, without DPM or a local node (for example through trustless gateways), a
-list of what servers keep, and finding replies to a statement ("who disagreed with this?"), which needs the
-indexes in the main design.
+Later: browsing over IPFS directly, without a local node, lists of what registries keep, and finding replies
+to a statement ("who disagreed with this?"), which needs the indexes in the main design.
 
 ### Publishing
 
-**Publish** runs `dpm pack` on the open folder, whatever manages it: DPM, git, or nothing at all. Packing
-puts the package into the IPFS node on your computer (Kubo) and gives it its CID. Publishing is the only
-thing in Revival that needs DPM and a running node. If either is missing, Revival says what to install or
-start, and everything else keeps working.
-
-What goes into the package:
-
-- **Dependencies DPM installed** are left out, and referred to by their CIDs. DPM knows where they came from.
-- **Everything else in the folder** goes in, including packages copied in by hand. They came from somewhere
-  DPM doesn't know, so they have to travel with the package.
-
-Either way, whoever opens the CID gets exactly the set of beliefs you had when you packed it.
+**Publish** runs `dpm pack` on the open package. Packing puts it into the IPFS node on your computer (Kubo)
+and gives it its CID, and IPFS does the rest: anyone you give the CID to can fetch it. Dependencies are not
+packed again. They are referred to by their CIDs, which DPM knows.
 
 Before packing, Revival shows what changed since you last published, as statements and stances rather than
 code, and says plainly that a published package can't be deleted, only replaced by newer versions. **Packing
 is publishing:** once the package is in your node, anyone who learns its CID can fetch it while your node is
-online. Revival then shows the new CID, and can also push it to the servers you've configured, if any
-(`dpm push`), so that it stays available when your computer is off.
+online. Revival then shows the new CID.
 
-### How Revival uses DPM
+### Revival and DPM
 
-Revival never needs DPM to show or edit beliefs. It calls DPM for three things only: packing (and pushing)
-the open folder, fetching a package by CID, and adding or removing a dependency. Revival
-keeps these behind one small interface, with DPM as its only implementation in version 1. Revival stays
-decoupled from DPM, and works the same in folders DPM has never touched.
+Revival calls DPM for four things: packing the open package, fetching a package by CID, adding or removing a
+dependency, and listing what is pinned on this computer (through Kubo). Everything else reads the files
+directly, which is why most of Revival works without DPM or Kubo:
 
-Version control is separate, and needs nothing from Revival: a belief folder is plain text, so git, or any
-other tool, works on it as on anything else.
+| Works with only the files | Needs DPM and a running Kubo |
+|---|---|
+| Viewing, search, the dependency tree, stances, the + card, conflicts, what follows, changing your mind about your own statements | Publishing, opening and browsing by CID, adopting and dropping packages, packages pinned on this computer |
+
+The four calls sit behind one small interface. If people later want another package manager, the commands
+Revival runs for each can be made configurable.
 
 ## Keeping the files and Revival in step
 
-- **Watching.** Revival watches the whole folder: the `.ul` files, `unilog.json` and DPM's manifest. When
+- **Watching.** Revival watches the package folder: the `.ul` files, `unilog.json`, and the manifests. When
   something is saved, Revival reloads with Unilog (after a short pause, so a burst of saves counts as one) and
   updates the cards in place, keeping the selection.
 - **Errors in a file.** If a saved file doesn't check, for example halfway through an edit, Revival keeps
@@ -380,7 +402,7 @@ other tool, works on it as on anything else.
   that it has your package, along with its address. Anyone watching can link the package to that address.
   Running the node behind a VPN or similar avoids this. Revival says so on the publish screen, and its
   settings should make routing the node through one easy.
-- **Your namespace is the only name in your folder.** Revival suggests a random one.
+- **Your namespace is the only name in your package.** Revival suggests a random one.
 
 ## AI later
 
@@ -410,8 +432,8 @@ Not in version 1. When it comes:
 
 - Loading a project from a `SourceProvider` as a library (mostly there: `Workspace` and the commands are
   exported), with each declaration's proposition, source positions, `rests-on` and exact comparison.
-- Loading **every** `.ul` file under a folder, not only those reached by imports, since everything in the
-  folder is believed. Today `unilog check` follows imports from the modules it is told to check. A file
+- Loading **every** `.ul` file in a package and its `deps/`, not only those reached by imports, since all of
+  it is believed. Today `unilog check` follows imports from the modules it is told to check. A file
   outside every root in `unilog.json` can't be loaded as a module, so Revival must point it out.
 - For **Agree with the argument**: copying an argument with its premises into another module, renaming what
   would clash. `unilog proof --flat` already lists everything a proof relies on, in order.
@@ -423,21 +445,22 @@ Not in version 1. When it comes:
 
 **DPM**
 
-- Packing any folder, whether or not DPM manages it, installing by CID into `deps/`, adding and removing
-  dependencies, and pushing, all callable from Revival. All optional: Revival works without DPM installed.
+- Packing, installing by CID into `deps/`, adding and removing dependencies, and listing the DPM packages
+  pinned in the local node, all callable from Revival.
+- Manifests that Revival can read without DPM installed, for the dependency tree.
 
 ## Building it
 
 Each step can be used on its own:
 
-1. **Viewer.** Open a folder, show cards by package and module, the detail panel, scopes, search, and
-   live reload when files are saved.
+1. **Viewer.** Open a package, show cards by package and module, the detail panel, scopes, search, the
+   dependency tree in the packages view, and live reload when files are saved.
 2. **Stances.** Agree, Disagree and No stance, written to `Stances.ul`, and stances read back from the
-   files. Adopting and dropping packages. Changing your mind, including about a statement in a dependency.
+   files. Changing your mind about your own statements.
 3. **The + card.** Writing beliefs and arguments, with symbol suggestions.
 4. **Conflicts and consequences.** The three kinds of conflict, and what follows from your beliefs, including
    the simple search.
-5. **DPM.** Publish, open and browse by CID, adopt by CID.
+5. **DPM.** Publish, open and browse by CID, adopt and drop packages, and packages pinned on this computer.
 
 ## Open questions
 
