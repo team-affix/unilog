@@ -8,9 +8,10 @@ identity counts toward anything.
 
 ## The short version
 
-- **Revival is a client, not a site.** It is an app that talks to IPFS, runs Unilog itself, and shows the
-  results. The app is itself content on IPFS, so any gateway, any pinning service or any user's node can
-  serve it. A hosted copy is a convenience and one mirror among many. It is not the platform.
+- **Revival is a desktop application, not a site.** You install it and it runs on your computer, on top of
+  the same DPM, IPFS node and Unilog you would use from the command line. It is the friendly face of those
+  tools: it shows what they find and does what you'd otherwise type. Your computer is a full IPFS peer, so it
+  can publish, keep copies and check everything itself. There is no Revival server.
 - **Every debate move is a DPM package.** Beliefs, arguments, attacks and revisions are packages that depend
   on the packages they answer, by CID. There is no debate database. A debate is the graph that packages
   form by citing each other.
@@ -24,15 +25,15 @@ identity counts toward anything.
   premises. Nothing it says counts until it is a package that checks.
 
 ```
- ┌───────────────────────────── Revival client (browser or desktop) ─────────────────────────────┐
- │  UI: arenas, argument maps, crux view, composer     AI assistant (optional, the user's own)  │
- │  Analysis engine: basis, refutations, clashes, cruxes, repairs  ── built on ──▶ Unilog     │
- │  Local cache of verdicts, keyed by CID (never invalidated)                                  │
+ ┌──────────────────────────────── Revival (desktop application) ────────────────────────────────┐
+ │  UI: arenas, argument maps, crux view, composer     AI assistant (optional, the user's own)   │
+ │  Analysis engine: basis, refutations, clashes, cruxes, repairs  ── built on ──▶ Unilog        │
+ │  Local cache of verdicts, keyed by CID (never invalidated)                                    │
  └───────────┬───────────────────────────────────────────────┬───────────────────────────────────┘
-             │ fetch / publish by CID (DPM library)          │ "what cites this CID?" (several, in parallel)
+             │ fetch / publish by CID (DPM)                  │ "what cites this CID?" (several, in parallel)
              ▼                                               ▼
-   IPFS: Kubo on the desktop, Helia + trustless      Indexers: unilog-servers that also answer queries
-   gateways in the browser                           about the packages they keep. Anyone can run one.
+   IPFS: the user's own node (Kubo), on              Indexers: unilog-servers that also answer queries
+   the same computer                                 about the packages they keep. Anyone can run one.
              │                                               │
              └──────────── the same content, checked against its CID everywhere ─────────────┘
 ```
@@ -49,8 +50,10 @@ identity counts toward anything.
 - **No votes, likes or reputation.** Publishing is anonymous, so anyone can inflate any count for free. This
   matches DPM's principles: rank by logical facts (refuted or not, how many axioms a position needs, which
   attacks it is part of), never by popularity.
-- **"Website or decentralized" is a false choice.** A static app published to IPFS is a website when loaded
-  from a gateway and a peer when run on a desktop with its own node. The same code does both.
+- **No website as the platform.** A website would be a central point that can be blocked, changed or taken
+  down, and a browser tab can't be a full IPFS peer: other nodes can't connect to it, so it can't serve the
+  packages it publishes. A desktop application avoids both. A read-only web viewer may come later, as a
+  convenience for people who only want to look (see the roadmap), but the platform is the application.
 
 ## The debate model
 
@@ -166,8 +169,8 @@ checked, a flood of them is useful.
 | Content | IPFS, through DPM | Content can vanish if nobody keeps it. Everyone who reads a package can keep a verified copy; any yes to "do you have this CID?" is a perfect copy. |
 | Validity gate | unilog-servers (pinning services that only keep packages that check) | A server can refuse a valid package. Push to several; anyone can run one. |
 | Discovery | Indexers (below) | An indexer can hide results. It can't fake them: the client rechecks everything. Query several. |
-| Checking | The client itself (Unilog in the browser or on the desktop) | None. This is why the client must run Unilog itself. |
-| The app | A static build published to IPFS | A gateway can be blocked. Use another, a local node, or the desktop app. |
+| Checking | The application itself, running Unilog on the user's computer | None. This is why the application must run Unilog itself. |
+| The app | Installers, published to IPFS as well as to ordinary download sites | A download site can be blocked. The same installers can be had by CID from anyone who keeps them. |
 | Identity | Optional pseudonymous keys | Not required to publish. Nothing logical depends on it. |
 
 ### Discovery
@@ -187,21 +190,26 @@ that no one index matters:
   recommends. Following feeds lets people find things without any indexer, and a throwaway key keeps them
   anonymous.
 - **Gossip (optional).** Announcing new CIDs over IPFS pubsub speeds things up, but nothing depends on it:
-  pubsub is unreliable, especially in browsers.
+  pubsub is unreliable.
 
-### The client in a browser
+### The application
 
-- **IPFS:** Helia (IPFS in JavaScript), fetching from trustless gateways, which serve raw blocks that the
-  browser checks against their CIDs. A gateway therefore can't alter content.
-- **Checking:** Unilog in a Web Worker. Its `Workspace` already reads source through a `SourceProvider`, so a
-  provider backed by fetched packages replaces the disk. What remains is moving the `fs` and `path` uses out
-  of the checking path.
-- **Editing:** the existing language server, run in a worker, behind a browser editor.
-- **Publishing** is the hard part. The DPM rule "pushing never uploads" assumes the pusher's node can be
-  reached, and a browser tab often can't be. The options are listed under open decisions.
+Revival is a window onto tools that already exist, running on the user's computer:
 
-The desktop app (for example, Tauri with a bundled Kubo) is a full peer. It publishes like `dpm pack` does,
-keeps what its user reads, and can serve the app itself to others.
+- **IPFS:** the user's own node. Revival uses one already running if there is one, and otherwise starts the
+  one it ships with. Because the node can be reached, publishing works the way DPM intends: `dpm push` tells
+  servers a CID, and they fetch it from the user's node. No change to DPM is needed.
+- **Packages:** DPM. Revival installs a debate into an ordinary folder (`deps/<cid>/`, as `dpm install` does),
+  creates packages with `dpm pack` and publishes them with `dpm push`. Anything Revival does, the user can
+  also do, or check, from the command line.
+- **Checking:** Unilog, run on those folders exactly as `unilog check` would. Its JSON output (`summary`,
+  `rests-on`, `find`) feeds the analysis engine.
+- **Editing:** the existing language server (`unilog-lsp`) behind the composer's editor, so writing a move
+  gets the same live errors and hovers as VS Code.
+- **Keeping:** whatever the user reads stays in their node, so every reader helps keep debates available.
+
+A debate on disk is therefore just a DPM project. Revival adds a good interface, the analysis, discovery and
+AI, and never a format of its own that the command line can't read.
 
 ## The interface
 
@@ -262,8 +270,9 @@ visible.
 
 **Unilog**
 
-- A browser build: the checker and the analysis queries as a pure library over a `SourceProvider`, with `fs`
-  and `path` only in the CLI.
+- The checker and the analysis queries usable as a library, not only as a CLI, so Revival can call them
+  without starting a process for each query. Most of this exists: `Workspace` and the commands are already
+  exported functions.
 - In `rests-on`, `summary` and `find` JSON, the search root each axiom was found under. Under `deps/*` roots,
   that folder name is the package's CID, so Revival can identify axioms by package while Unilog stays unaware
   of DPM.
@@ -277,8 +286,8 @@ visible.
 **DPM**
 
 - No protocol changes.
-- The library's node access behind an interface, with implementations for Kubo and for Helia, so the same
-  install and tree code runs in the browser.
+- Its commands callable from another program, as a library or with machine-readable output, so Revival can
+  install, pack and push without scraping text.
 
 **unilog-server**
 
@@ -286,33 +295,35 @@ visible.
   search, a feed of new CIDs, and index snapshots. The data is already there: every package it keeps has been
   fetched and checked.
 
-**A new `revival` repository** for the client: UI, analysis engine and AI assistant, built as a static app
-and published to IPFS on every release, with the desktop wrapper alongside it.
+**A new `revival` repository** for the application: UI, analysis engine and AI assistant, with installers
+for each operating system published on every release, including to IPFS.
 
 ## Roadmap
 
 Each phase is useful on its own.
 
 1. **Explorer (read-only).** Paste a CID and browse it: modules, argument map, proof trees, bases,
-   `find false`. Desktop with a local Kubo, and the browser through trustless gateways.
+   `find false`. The application, on the user's own IPFS node.
 2. **Analysis.** Refutations, clashes, cruxes and repairs across a set of packages. The indexer API in
    unilog-server.
-3. **Composer.** Writing and checking moves in the browser, publishing them, and AI formalization with the
-   user's own key.
+3. **Composer.** Writing and checking moves, publishing them with DPM, and AI formalization with the user's
+   own key or a local model.
 4. **Debate.** Arenas, the "Where do I stand?" flow, AI and bot attack search, feeds, and live rooms.
-5. **Fully decentralized.** The app published to IPFS, the desktop app with a bundled Kubo, and index
-   snapshots.
+5. **Further out.** Installers published to IPFS, index snapshots, and perhaps a read-only web viewer for
+   people who only want to look, with a link to install Revival to take part.
 
 ## Open decisions
 
-1. **Publishing from a browser.** Either relax "pushing never uploads" to let a browser upload a CAR file to
-   a pinning service (no less trustless, because the service checks it against its CID), or require the
-   desktop app or a reachable node to publish. The recommendation is to allow CAR upload: otherwise most
-   people can read Revival but can't take part.
-2. **Glosses.** In `revival.json` (recommended: no language change needed), or as doc comments in `.ul` files
+1. **How Revival is built.** Electron would let it use Unilog (TypeScript) and the language server directly,
+   at the cost of a larger download. Tauri is smaller, but would run Unilog and DPM as separate programs. The
+   choice depends partly on what DPM is written in and whether it can be used as a library.
+2. **Bundle the tools or require them.** Ship DPM, Unilog and an IPFS node inside Revival so it works after
+   one install (recommended), or require them to be installed first. Either way, Revival should use a node
+   the user already runs rather than start a second one.
+3. **Glosses.** In `revival.json` (recommended: no language change needed), or as doc comments in `.ul` files
    (they would sit beside the code they describe, but Unilog would need to learn them).
-3. **Identity.** Whether to have optional pseudonymous keys and feeds from the start, or leave them for later.
+4. **Identity.** Whether to have optional pseudonymous keys and feeds from the start, or leave them for later.
    They help discovery and let a reader follow one author's revisions. Publishing never requires one.
-4. **What a position is.** A whole package (recommended: simplest, and it matches CIDs), a module, or an
+5. **What a position is.** A whole package (recommended: simplest, and it matches CIDs), a module, or an
    explicit list of declarations.
-5. **Different versions of the same module** (above): whether Unilog should resolve it, and how.
+6. **Different versions of the same module** (above): whether Unilog should resolve it, and how.
