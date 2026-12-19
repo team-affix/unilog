@@ -222,11 +222,16 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
   Arguments carry a small "∴ 2 premises" mark. Selecting a card dims everything except what it rests on
   and what rests on it.
 - **Right: the selected statement.** What it says, **laid out**, and its description. Laid out, a "for every"
-  opens an indented block, and a chain of implications is a rule: one line per antecedent (*if*, *and*), a
+  opens an indented block, and so does any other quantifier. Unilog builds in only "for every"; another
+  quantifier is a symbol handed a proposition with a gap (`exists \X. loves X lois`, `none \X. perfect X`),
+  so it is shown by its own name, *exists X* or *none X*, with what follows indented under it. Unilog's
+  printer would write `none \X. perfect X` as `none perfect`, the same proposition; Revival keeps the gap as
+  written, so the quantifier still reads as one. A chain of implications is a rule: one line per antecedent (*if*, *and*), a
   bar, and the conclusion under it (*then*), so that a long implication, like a refutation with five
   antecedents, reads one antecedent at a time. An antecedent that is itself a rule is laid out the same way,
   inside it, and when the proof begins by assuming the antecedents, each carries the name the proof gives it.
-  A switch shows it **as a sentence** instead (*not all of: …*), and the choice is remembered. For an
+  There is no one-sentence form in the panel: the layout is how a proposition is read there. (Lists, cards
+  and tooltips, which have one line, still say it in one line.) For an
   inference, **Proof, step by step** follows: from the conclusion down, each line is what a step proves and
   what it is by (a theorem, which can be clicked, or an assumption), with the steps it needs indented under
   it; assumptions open a scope, marked down its side. Every line's proposition comes from Unilog, as it

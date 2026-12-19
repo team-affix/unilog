@@ -41,7 +41,6 @@
     browse: new Map(), // package name -> its load, for packages outside the tree
     form: null, // { mode: 'new' | 'edit' | 'module' | 'open' | 'package', key? } while a form is open
     lastModule: null, // where the last theorem or module was added
-    readAs: 'layout', // how the panel shows a proposition: laid out, or as a sentence
     shown: [], // the belief sets the graph shows: [{ r, L }]
   };
   const writing = () => state.form && (state.form.mode === 'new' || state.form.mode === 'edit');
@@ -172,13 +171,21 @@
   // ---------- Propositions in words ----------
 
   const isFalse = (e) => e.k === 'atom' && e.name === 'false';
+  /**
+   * A quantifier other than "for every": a symbol handed a proposition with a gap, as in `exists \X. loves X lois`.
+   * Unilog builds none in; any symbol can be one (exists, none, most…), so it is shown by its own name.
+   */
+  const quant = (e) => e.k === 'app' && e.arg.k === 'lam';
+  const gapOf = (e) => { const ps = []; let b = e.arg; while (b.k === 'lam') { ps.push(b.param); b = b.body; } return { ps, body: b }; };
+  const vars = (ps) => ps.map((n) => `<span class="var">${esc(n)}</span>`).join(', ');
   function words(e) {
     switch (e.k) {
       case 'atom': return `<span class="sym">${esc(e.name)}</span>`;
       case 'var': return `<span class="var">${esc(e.name)}</span>`;
       case 'app': {
-        const arg = e.arg.k === 'app' || e.arg.k === 'imp' ? `(${words(e.arg)})` : e.arg.k === 'lam' ? `(${gap(e.arg)})` : words(e.arg);
-        const fn = e.fn.k === 'lam' || e.fn.k === 'imp' ? `(${words(e.fn)})` : words(e.fn);
+        if (quant(e)) { const { ps, body } = gapOf(e); return `<span class="q">${words(e.fn)}</span> ${vars(ps)}: ${words(body)}`; }
+        const arg = e.arg.k === 'app' || e.arg.k === 'imp' ? `(${words(e.arg)})` : words(e.arg);
+        const fn = e.fn.k === 'lam' || e.fn.k === 'imp' || quant(e.fn) ? `(${words(e.fn)})` : words(e.fn);
         return `${fn} ${arg}`;
       }
       case 'imp': {
@@ -198,13 +205,12 @@
         const names = [];
         let b = e;
         while (b.k === 'lam') { names.push(b.param); b = b.body; }
-        return `<span class="kw">for every</span> ${names.map((n) => `<span class="var">${esc(n)}</span>`).join(', ')}: ${words(b)}`;
+        return `<span class="kw">for every</span> ${vars(names)}: ${words(b)}`;
       }
     }
     return '';
   }
-  const wrap = (e) => (e.k === 'imp' || e.k === 'lam' ? `(${words(e)})` : words(e));
-  const gap = (e) => `<span class="var">${esc(e.param)}</span> ↦ ${words(e.body)}`;
+  const wrap = (e) => (e.k === 'imp' || e.k === 'lam' || quant(e) ? `(${words(e)})` : words(e));
   function reading(prop) {
     try {
       return words(Unilog.syntax(prop)).replace(/^(<span class="kw">)(\w)/, (m, a, c) => a + c.toUpperCase());
@@ -216,19 +222,21 @@
   const plain = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
 
   /**
-   * A proposition laid out, rather than as one sentence: each "for every" opens an indented block, and a chain
+   * A proposition laid out: each "for every", or other quantifier, opens an indented block, and a chain
    * of implications is a rule, one line per antecedent, a bar, and the conclusion under it. Antecedents that are
    * rules themselves are laid out the same way, inside. `names` labels the top antecedents with the names the
    * proof gives them.
    */
-  const simple = (e) => e.k === 'atom' || e.k === 'var' || e.k === 'app';
+  const simple = (e) => e.k === 'atom' || e.k === 'var' || (e.k === 'app' && !quant(e));
+  const block = (head, body) => `<div class="pv-for"><div class="pv-q">${head}</div><div class="pv-in">${layout(body)}</div></div>`;
   function layout(e, names = []) {
     if (simple(e)) return `<div class="pv-line">${words(e)}</div>`;
+    if (quant(e)) { const { ps, body } = gapOf(e); return block(`<span class="q">${words(e.fn)}</span> ${vars(ps)}`, body); }
     if (e.k === 'lam') {
       const ps = [];
       let b = e;
       while (b.k === 'lam') { ps.push(b.param); b = b.body; }
-      return `<div class="pv-for"><div class="pv-q"><span class="kw">for every</span> ${ps.map((n) => `<span class="var">${esc(n)}</span>`).join(', ')}</div><div class="pv-in">${layout(b)}</div></div>`;
+      return block(`<span class="kw">for every</span> ${vars(ps)}`, b);
     }
     const prem = [];
     let c = e;
@@ -565,7 +573,7 @@
     else {
       const d = n.d;
       const usable = n.ws === MINE || state.loaded.byKey.has(n.key);
-      t.innerHTML = `<b>${reading(d.prop)}</b>${d.desc ? `<p>${esc(d.desc)}</p>` : ''}<small>${d.prop === 'false' ? 'Contradiction' : d.kind === 'axiom' ? 'Axiom' : '∴ Inference'} · ${esc(d.key)}${state.open.length > 1 ? ` · in ${esc(titleOf(n.ws))}` : ''}</small>` +
+      t.innerHTML = `<b>${reading(d.view || d.prop)}</b>${d.desc ? `<p>${esc(d.desc)}</p>` : ''}<small>${d.prop === 'false' ? 'Contradiction' : d.kind === 'axiom' ? 'Axiom' : '∴ Inference'} · ${esc(d.key)}${state.open.length > 1 ? ` · in ${esc(titleOf(n.ws))}` : ''}</small>` +
         (writing() ? (usable ? `<em>Click to use it in the proof</em>` : `<em>Not in ${esc(titleOf(MINE))}'s belief set</em>`) : '');
     }
     t.hidden = false;
@@ -605,7 +613,7 @@
     const kind = browse ? `Outside the set · ${d.kind}` : d.kind === 'axiom' ? 'Axiom' : `∴ Inference · rests on ${d.restsOn.length}`;
     const r = rel.get(d.key);
     return `<button type="button" class="card ${cls}${state.sel === d.key ? ' sel' : ''}${r ? ' rel' : ''}" style="--c:${colorOf(pkgOf(d))}" data-key="${esc(d.key)}"${r ? ` data-rel="${r}"` : ''}>` +
-      `<span class="kind">${esc(kind)}</span><span class="say">${reading(d.prop)}</span>` +
+      `<span class="kind">${esc(kind)}</span><span class="say">${reading(d.view || d.prop)}</span>` +
       (d.desc ? `<span class="desc">${esc(d.desc)}</span>` : '') + `<span class="nm">${esc(d.name)}</span></button>`;
   }
 
@@ -631,7 +639,7 @@
     const pkgs = decls.length ? [...new Set(decls.map(pkgOf))] : [MINE];
     const ax = decls.filter((d) => d.kind === 'axiom').length;
     const pkgLine = (p) => `${dot(p)}${p === MINE ? `${esc(titleOf(MINE))} (this package)` : isLocal(p) ? esc(p) : `<code>${esc(shortCid(p))}</code>`}`;
-    const link = (d) => `<li><button type="button" data-key="${esc(d.key)}">${dot(pkgOf(d))}<span>${reading(d.prop)}<small>${esc(d.name)}${d.kind === 'axiom' ? '' : ' · ∴'}</small></span></button></li>`;
+    const link = (d) => `<li><button type="button" data-key="${esc(d.key)}">${dot(pkgOf(d))}<span>${reading(d.view || d.prop)}<small>${esc(d.name)}${d.kind === 'axiom' ? '' : ' · ∴'}</small></span></button></li>`;
     let body = '';
     if (isModule) {
       const d0 = own[0] || decls[0];
@@ -753,7 +761,7 @@
     const targets = state.open.filter(isLocal);
     const link = (k) => {
       const x = L.byKey.get(k);
-      return `<li><button type="button" data-key="${esc(k)}">${x ? dot(pkgOf(x)) : ''}<span>${x ? reading(x.prop) : esc(k)}<small>${esc(k)}</small></span></button></li>`;
+      return `<li><button type="button" data-key="${esc(k)}">${x ? dot(pkgOf(x)) : ''}<span>${x ? reading(x.view || x.prop) : esc(k)}<small>${esc(k)}</small></span></button></li>`;
     };
     const rests = d.restsOn.filter((k) => k !== d.key);
     const usedBy = L.usedBy.get(d.key) || [];
@@ -815,7 +823,7 @@
     const R = refutation(d, S);
     const intro = `<p class="note contra-note">This set proves <b>false</b>, so the ${rests.length} axiom${rests.length === 1 ? '' : 's'} it rests on can't all be true together. ` +
       `Any belief set can keep that as one theorem: <i>if all of these, then false</i>. It is true by logic alone, so keeping it believes none of them, and needs no import or dependency.</p>`;
-    const premises = `<ol class="premises">${R.hyps.map((k) => `<li>${reading(S.byKey.get(k).prop)}<small>${esc(k)}</small></li>`).join('')}</ol>`;
+    const premises = `<ol class="premises">${R.hyps.map((k) => `<li>${reading(S.byKey.get(k).view || S.byKey.get(k).prop)}<small>${esc(k)}</small></li>`).join('')}</ol>`;
     const others = targets.filter((t) => t !== MINE);
     const buttons = others.map((t) => `<button type="button" class="primary small" data-act="refute" data-ws="${esc(t)}">Keep it in ${esc(titleOf(t))}</button>`).join('');
     return intro + `<div class="refute"><span>These can't all be true:</span>${premises}` +
@@ -885,19 +893,17 @@
     openForm('new', { name, parts: { prop: R.prop, proof: R.proof }, prop: R.prop, desc }, tm);
   }
 
-  /** What a theorem says: laid out (the default), or as one sentence. */
+  /** What a theorem says, laid out. */
   function statement(d) {
     let e;
-    try { e = Unilog.syntax(d.prop); } catch { return `<h2>${esc(d.prop)}</h2>`; }
-    const sentence = reading(d.prop);
+    const prop = d.view || d.prop;
+    try { e = Unilog.syntax(prop); } catch { return `<h2>${esc(prop)}</h2>`; }
+    const sentence = reading(prop);
     if (simple(e) || (e.k === 'imp' && isFalse(e.to) && simple(e.from))) return `<h2>${sentence}</h2>`;
     // The proof's own names for the antecedents, when it starts by assuming them.
     const names = [];
     for (let p = d.proof; p?.k === 'lam'; p = p.body) names.push(p.param);
-    const toggle = `<div class="readas" role="group" aria-label="Show the proposition">` +
-      [['layout', 'Laid out'], ['sentence', 'As a sentence']].map(([k, l]) => `<button type="button" data-readas="${k}" class="${state.readAs === k ? 'on' : ''}" aria-pressed="${state.readAs === k}">${l}</button>`).join('') + `</div>`;
-    return toggle + (state.readAs === 'sentence' ? `<h2>${sentence}</h2>`
-      : `<h2 class="vh">${esc(plain(sentence))}</h2><div class="pretty">${layout(e, e.k === 'imp' ? names : [])}</div>`);
+    return `<h2 class="vh">${esc(plain(sentence))}</h2><div class="pretty">${layout(e, e.k === 'imp' ? names : [])}</div>`;
   }
 
   // ---------- Writing a theorem: new, or editing one ----------
@@ -1376,14 +1382,14 @@
     const text = all.filter((d) => !groups.some(([, ds]) => ds.includes(d)) && `${d.desc} ${d.src}`.toLowerCase().includes(lower));
     if (text.length) groups.push(['In the text', text]);
     box.innerHTML = groups.length
-      ? groups.map(([h, ds]) => `<h4>${esc(h)}</h4>` + ds.slice(0, 12).map((d) => `<button type="button" data-key="${esc(d.key)}">${dot(pkgOf(d))}<span>${reading(d.prop)}<small>${esc(d.key)}</small></span></button>`).join('')).join('')
+      ? groups.map(([h, ds]) => `<h4>${esc(h)}</h4>` + ds.slice(0, 12).map((d) => `<button type="button" data-key="${esc(d.key)}">${dot(pkgOf(d))}<span>${reading(d.view || d.prop)}<small>${esc(d.key)}</small></span></button>`).join('')).join('')
       : `<p>No theorem matches. Try a name, a symbol such as <code>lies</code>, or a pattern such as <code>wrong X</code>.</p>`;
     box.hidden = false;
   }
 
   // ---------- Persistence ----------
 
-  const snapshot = () => ({ locals: [...locals.values()], open: state.open, active: MINE, view: state.view, mode: state.mode, readAs: state.readAs });
+  const snapshot = () => ({ locals: [...locals.values()], open: state.open, active: MINE, view: state.view, mode: state.mode });
   function persist() {
     try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch {}
   }
@@ -1412,7 +1418,6 @@
     const view = saved?.view || data?.view, mode = saved?.mode || data?.mode;
     if (view) state.view = view;
     if (mode) state.mode = mode;
-    if (data?.readAs) state.readAs = data.readAs;
   }
 
   // ---------- Wiring ----------
@@ -1523,7 +1528,6 @@
       return;
     }
     if (t.dataset.act) return act(t);
-    if (t.dataset.readas) { state.readAs = t.dataset.readas; persist(); return renderSide(); }
     if (t.dataset.ws) {
       if (writing() || state.form?.mode === 'module') return;
       state.form = null;

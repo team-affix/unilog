@@ -85,6 +85,17 @@ window.SAMPLE = {
    "files": {
     "Arithmetic/Peano.ul": "# Natural numbers as z, s z, s (s z), ... Addition and multiplication are relations: rules that say when\n# \"add M N K\" (M + N = K) holds. A proof of a sum is a step-by-step calculation, checked by Unilog.\n\nzero_nat : nat z;\nsucc_nat : \\N. nat N => nat (s N);\n\nadd_zero : \\N. nat N => add z N N;\nadd_succ : \\M N K. add M N K => add (s M) N (s K);\n\nmul_zero : \\N. mul z N z;\nmul_succ : \\M N P Q. mul M N P => add N P Q => mul (s M) N Q;\n\neven_zero : even z;\neven_next : \\N. even N => even (s (s N));\n\nlt_zero : \\N. nat N => lt z (s N);\nlt_succ : \\M N. lt M N => lt (s M) (s N);\n\ntwo_nat : nat (s (s z)) = succ_nat (succ_nat zero_nat);\n\n# 2 + 2 = 4\ntwo_plus_two : add (s (s z)) (s (s z)) (s (s (s (s z)))) = add_succ (add_succ (add_zero two_nat));\n\n# 2 + 0 = 2\ntwo_plus_zero : add (s (s z)) z (s (s z)) = add_succ (add_succ (add_zero zero_nat));\n\n# 2 * 2 = 4, built from the two sums above\ntwo_times_two : mul (s (s z)) (s (s z)) (s (s (s (s z)))) =\n    mul_succ (mul_succ mul_zero two_plus_zero) two_plus_two;\n\n# 4 is even\nfour_even : even (s (s (s (s z)))) = even_next (even_next even_zero);\n\n# 1 < 3\none_lt_three : lt (s z) (s (s (s z))) = lt_succ (lt_zero (succ_nat zero_nat));\n\n# A general rule, not a calculation: adding 1 on the left adds 1 to the sum, whatever the numbers are.\nplus_one : \\M N K. add M N K => add (s M) N (s K) = add_succ;\n"
    }
+  },
+  {
+   "name": "quantifiers",
+   "cid": "bafybeiqu4nt1f1ers",
+   "deps": [
+    "logic-prelude"
+   ],
+   "pinned": true,
+   "files": {
+    "Logic/Quantifiers.ul": "# Quantifiers beyond \"for every\", defined by ordinary rules. A quantifier is just a symbol applied to a\n# proposition with a gap: `exists \\X. loves X superman`. None of this is built into the language.\nimport Logic.Prelude;\n\n# There is an X with B X. Introduce it with an example; use it with a handler that works for anyone.\nexists_intro : \\B T. B T => exists B;\nexists_elim : \\B C. exists B => (\\Y. B Y => C) => C;\n\n# There is no X with B X.\nnone_intro : \\B. (\\X. B X => false) => none B;\nnone_elim : \\B T. none B => B T => false;\n\nlois_loves_superman : loves lois superman;\nsomeone_loves_superman : exists \\X. loves X superman = exists_intro lois_loves_superman;\n\n# Whoever loves superman, superman is loved.\nloved_if_anyone : \\X. loves X superman => loved superman;\nsuperman_is_loved : loved superman = exists_elim someone_loves_superman loved_if_anyone;\n\n# A universal premise: if everyone is mortal, then socrates and plato both are.\nboth_mortal : (\\M. mortal M) => and (mortal socrates) (mortal plato) = \\F. pair F F;\n\n# Nesting, in any order.\neveryone_loves_someone : \\X. exists \\Y. loves X Y;\njake_loves_someone : exists \\Y. loves jake Y = everyone_loves_someone;\n\n# If nobody is perfect, then if jake were perfect, that would be absurd.\nnobody_is_perfect : none \\X. perfect X;\njake_is_not_perfect : perfect jake => false = none_elim nobody_is_perfect;\n"
+   }
   }
  ]
 };

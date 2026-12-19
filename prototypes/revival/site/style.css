@@ -325,12 +325,11 @@ details.gen summary { cursor: pointer; font-size: 13px; color: var(--soft); padd
 
 /* A proposition laid out, and a proof step by step */
 .vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap }
-.readas { display: flex; gap: 2px; margin: 10px 0 4px; padding: 2px; border-radius: 99px; background: var(--panel); width: fit-content }
-.readas button { border: 0; background: none; border-radius: 99px; padding: 2px 10px; font-size: 12px; min-height: 26px; color: var(--soft) }
-.readas button.on { background: var(--bg); color: var(--ink); font-weight: 600; box-shadow: 0 1px 2px rgb(0 0 0 / .12) }
 .pretty { margin: 8px 0 12px; font-size: 16px; line-height: 1.45 }
 .pretty .pv-line, .pretty > .pv-for > .pv-q { font-weight: 600 }
 .pv-q { margin-bottom: 4px }
+/* A quantifier other than "for every" goes by its own symbol: exists, none, … */
+.q .sym { font-style: italic; font-weight: 700 }
 .pv-in { margin-left: 6px; padding-left: 12px; border-left: 2px solid var(--line) }
 .pv-rule { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 10px; align-items: baseline; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg) }
 .pv-rule .pv-rule { padding: 6px 10px; font-size: 14.5px; background: var(--panel); border-radius: 10px }

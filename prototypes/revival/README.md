@@ -51,8 +51,10 @@ step.
 - **+ Open or create**, in the left column: open a package folder that isn't open, or create a new package.
   **Close this belief set** is in a set's panel.
 - Select a theorem with implications in it, such as `tollens` or a kept refutation: the panel lays it out, one
-  antecedent per line and the conclusion under a bar (**As a sentence** switches back), and shows the proof
-  step by step, each line with what it proves and what it is by.
+  antecedent per line and the conclusion under a bar, and shows the proof step by step, each line with what
+  it proves and what it is by.
+- Browse **Logic.Quantifiers** (pinned, outside the set) for quantifiers other than "for every": `exists` and
+  `none`, each laid out as a block, as in `everyone_loves_someone`.
 - Drag the side panel's left edge, or click the button on it, to make the panel wider.
 - Search for `lying`, for the symbol `lies`, or for the pattern `wrong X`.
 - **Cards** shows the same theorems as cards.

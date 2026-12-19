@@ -6,7 +6,7 @@ import { keyOf, propositionTerm, type Declaration, type Derivation } from '../..
 import { UnilogError } from '../../src/errors';
 import { parseProposition } from '../../src/parser';
 import type { PropExpr } from '../../src/syntax';
-import { Printer, proves, type Term } from '../../src/term';
+import { app, imp, Printer, proves, whnf, type Term } from '../../src/term';
 import { showProp, Workspace } from '../../src/workspace';
 
 export interface Decl {
@@ -15,6 +15,8 @@ export interface Decl {
     name: string;
     kind: 'axiom' | 'inference';
     prop: string;
+    /** The proposition for showing: as `prop`, but a gap stays a gap (`exists \Y. loves X Y`, not `exists (loves X)`). */
+    view: string;
     uses: string[];
     restsOn: string[];
     file: string;
@@ -36,7 +38,7 @@ export type ProofTree = { prop: string } & (
 );
 
 function tree(p: Derivation, printer: Printer): ProofTree {
-    const prop = printer.print(p.term);
+    const prop = display(p.term, printer);
     if (p.k === 'use') return p.decl ? { prop, k: 'use', key: keyOf(p.decl) } : { prop, k: 'var', name: p.text };
     if (p.k === 'apply') return { prop, k: 'app', fn: tree(p.fn, printer), arg: tree(p.arg, printer) };
     return { prop, k: 'lam', param: p.param, body: tree(p.body, printer) };
@@ -108,6 +110,7 @@ export function load(files: Record<string, string>, roots: string[]): Loaded {
         name: d.name,
         kind: d.kind,
         prop: new Printer().print(d.prop),
+        view: display(d.prop),
         uses: [...d.uses],
         restsOn: ws.axiomsOf(keyOf(d)).map(keyOf),
         file: d.loc.file,
@@ -149,6 +152,30 @@ export function isProposition(src: string): boolean {
     } catch {
         return false;
     }
+}
+
+/**
+ * Unilog's printer writes `\X. f X` as just `f`, the same proposition. That loses the gap a quantifier is handed
+ * (`none \X. perfect X` prints as `none perfect`), so for showing a proposition the gaps are kept as written:
+ * the same normal form, without that one step.
+ */
+function keepGaps(t: Term): Term {
+    t = whnf(t);
+    switch (t.k) {
+        case 'app':
+            return app(keepGaps(t.fn), keepGaps(t.arg));
+        case 'imp':
+            return imp(keepGaps(t.from), keepGaps(t.to));
+        case 'all':
+        case 'lam':
+            return { ...t, body: keepGaps(t.body) };
+        default:
+            return t;
+    }
+}
+export function display(t: Term, printer = new Printer()): string {
+    // The printer's own walk, on a term already in normal form: print() would normalize it again, gaps and all.
+    return (printer as unknown as { show(t: Term, scope: string[], tail: boolean): string }).show(keepGaps(t), [], true);
 }
 
 /** A proposition as syntax, for rendering it in words. Throws a UnilogError with a message if it doesn't parse. */

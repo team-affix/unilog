@@ -45,6 +45,7 @@ const packages = [
     sample('logic-prelude', 'bafybeil0g1cpr3lud3', [['Logic.Prelude', 'Logic/Prelude.ul']], []),
     sample('mill', 'bafybeim1llut1l1ty', [['Ethics.Mill', 'Ethics/Mill.ul']], ['ethics-core'], true),
     sample('peano', 'bafybeip34n0ar1thm', [['Arithmetic.Peano', 'Arithmetic/Peano.ul']], [], true),
+    sample('quantifiers', 'bafybeiqu4nt1f1ers', [['Logic.Quantifiers', 'Logic/Quantifiers.ul']], ['logic-prelude'], true),
 ];
 // Package folders on this computer: the sources Revival opens, each as a belief set, all in the same way.
 const folder = (name, namespace, deps, files) => ({ name, namespace, deps, files });
