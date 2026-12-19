@@ -279,18 +279,25 @@ places no restrictions on them, so Revival adds one optional file:
 {
     "title": "Lying is always wrong",
     "motion": "permitted answering_the_murderer",
+    "readings": {
+        "lies": "{1} is a lie",
+        "wrong": "{1} is wrong"
+    },
     "glosses": {
-        "Ethics.Kant.lying_is_wrong": "Every lie is wrong, whatever its consequences.",
-        "lies": "X is an act of lying"
+        "Ethics.Kant.lying_is_wrong": "Every lie is wrong, whatever its consequences."
     },
     "summary": "summary.md"
 }
 ```
 
-Glosses are not checked, and that is the obvious risk: a gloss can misdescribe its declaration. The UI
-always shows the formal version next to the gloss, and AI gloss checking flags mismatches. The atom glosses
-across all packages form a shared vocabulary that anyone can browse, and one where disputes about meaning are
-visible.
+**Readings** say how each symbol is read, with a slot for each argument. Revival builds the exact sentence
+for any proposition from them, mechanically, so the sentence can't drift from the formula (see
+[wording you can trust](revival-experience.md#wording-you-can-trust)). The readings across all packages form
+a shared vocabulary that anyone can browse, and one where disputes about meaning are visible.
+
+**Glosses** are optional, smoother sentences for particular declarations. They are not checked, and can
+misdescribe what they gloss, so the UI always shows the exact reading with them, and AI gloss checking flags
+mismatches.
 
 ## What each piece needs
 
@@ -321,7 +328,7 @@ visible.
   search, a feed of new CIDs, and index snapshots. The data is already there: every package it keeps has been
   fetched and checked.
 
-**A new `revival` repository** for the application: UI, analysis engine and AI assistant, with installers
+**A new `revival` repository** for the application: UI, analysis engine, prover and AI assistant, with installers
 for each operating system published on every release, including to IPFS.
 
 ## Roadmap
@@ -346,7 +353,7 @@ Each phase is useful on its own.
 2. **Bundle the tools or require them.** Ship DPM, Unilog and an IPFS node inside Revival so it works after
    one install (recommended), or require them to be installed first. Either way, Revival should use a node
    the user already runs rather than start a second one.
-3. **Glosses.** In `revival.json` (recommended: no language change needed), or as doc comments in `.ul` files
+3. **Readings and glosses.** In `revival.json` (recommended: no language change needed), or as doc comments in `.ul` files
    (they would sit beside the code they describe, but Unilog would need to learn them).
 4. **Identity.** Whether to have optional pseudonymous keys and feeds from the start, or leave them for later.
    They help discovery and let a reader follow one author's revisions. Publishing never requires one.

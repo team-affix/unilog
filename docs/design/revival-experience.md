@@ -6,25 +6,40 @@ replaces its "The interface" section.
 
 ## Starting points
 
-1. **Revival is not an editor.** Writing Unilog is possible from Revival, but it is not what Revival is for.
-   Revival is for seeing what you believe, what follows from it, who agrees, who doesn't, and why. Unilog is
-   always one click away ("Show formal") for anyone who wants to check, and never required.
-2. **Agreement and disagreement come first. Contradiction is the rare case.** Two belief sets can only
+1. **Most people only click.** Most users will never write anything formal, and many will write nothing at
+   all. They read statements as plain sentences and click **Agree** or **Disagree**, and their worldview is
+   built from those clicks. Revival writes the Unilog for them.
+2. **AI supplies most of the statements, Unilog checks them, and people decide.** AI turns what people say
+   into statements, and suggests statements from what they already hold. No statement joins anyone's
+   worldview without that person's click.
+3. **Changing your mind is one click.** Any stance can go from Agree to Disagree, to no stance, and back, at
+   any time. Revival shows what the change does.
+4. **Formal is optional, never hidden.** Revival is not an editor. The Unilog behind any statement or argument
+   is one click away ("Show formal") for anyone who wants to check it.
+5. **Agreement and disagreement come first. Contradiction is the rare case.** Two belief sets can only
    contradict each other when they use the same symbols. People talk about very different things, in
    different words, so early on most belief sets won't touch at all. Most of what Revival shows will be
-   *who holds this*, *who rejects it*, *what follows from it* and *what it rests on*. A contradiction is a
-   significant event when it happens, not the main thing on screen.
-3. **Shared vocabulary is what makes everything else work.** Nothing connects until people use the same
-   symbols for the same ideas. So Revival must pull people toward existing vocabulary, show where vocabularies
-   connect and where they don't, and make it easy to bridge two of them. This is as important to the
-   experience as the analysis.
-4. **Plain language on top, formal underneath.** Every belief is shown as a sentence (its gloss) with the
-   formal version a click away. People who never read Unilog can follow and take part. People who do can
-   check every step.
-5. **Private until published.** Beliefs about politics, religion or health are sensitive, and publishing to
-   IPFS is permanent: a published package can't be taken back. Everything a user does stays on their computer
-   until they publish it, explicitly. Revival can compare a user's private beliefs with everything public,
-   because all analysis runs locally, without revealing anything.
+   *who holds this*, *who rejects it*, *what follows from it* and *what it rests on*.
+6. **Shared vocabulary is what makes everything else work.** Nothing connects until people use the same
+   symbols for the same ideas. Because AI writes most statements, it can keep to existing vocabulary, which
+   makes this much easier than if everyone wrote their own.
+7. **Private until published.** Beliefs about politics, religion or health are sensitive, and publishing to
+   IPFS is permanent. Everything a user does stays on their computer until they publish it, explicitly.
+   Revival can compare a user's private stances with everything public, because all analysis runs locally,
+   without revealing anything.
+
+## Who does what
+
+| Who | What they do | What they see of the formal side |
+|---|---|---|
+| **Most people** | Read statements and click Agree or Disagree. Change their minds. Publish their stances when they choose. | Nothing, unless they open "Show formal". |
+| **People with something to say** | Say it in their own words, in a conversation with the AI, which turns it into statements they confirm with a click. | The statement's exact reading (below). |
+| **Authors** | Write vocabulary, rules and arguments in Unilog, or review and fix what AI drafts. | All of it. |
+| **Vocabulary stewards** | Keep a topic's symbols and their readings clear. | All of it. |
+| **AI** | Drafts statements and searches for proofs. | Its work counts only as statements someone clicks on and proofs Unilog checks. |
+
+A few people and the AI produce statements, and everyone else reacts to them. The reactions are not a side
+feature: they are what each person holds, and most of the analysis is about them.
 
 ## Words the user sees
 
@@ -32,41 +47,126 @@ The interface uses everyday words. Each maps onto something in [the debate model
 
 | The user sees | What it is |
 |---|---|
-| **Belief** | A proposition someone holds without argument: an axiom. Shown as a card with its sentence. |
-| **Argument** | Reasons leading to a conclusion: an inference, shown as steps. |
-| **Worldview** | Everything one person holds: their position. One per person, revised over time. |
-| **Topic** | A shared vocabulary: a package of symbols with their meanings (glosses), such as `Ethics.Core`. Beliefs belong to the topics whose words they use. |
-| **Question** | A proposition put up for discussion: a motion. |
-| **Agrees / disagrees** | Holds or is committed to a proposition / holds or is committed to its denial. |
+| **Statement** | A proposition, shown as a card with its sentence. Anyone can take a stance on it. |
+| **Stance** | Agree, Disagree, or none (the default). |
+| **Belief** | A statement someone agrees with. |
+| **Worldview** | All of one person's stances: their position, a package Revival writes for them. One per person, revised over time. |
+| **Argument** | Statements leading to a conclusion: an inference, shown as steps. |
+| **Topic** | A shared vocabulary: a package of symbols with their readings, such as `Ethics.Core`. |
+| **Question** | A statement put up for discussion: a motion. |
+| **Follows from your beliefs** | A consequence: something a worldview is committed to that its owner never clicked. |
 | **Conflict** | A proof of contradiction: a refutation if within one worldview, a clash if across several. |
 | **Crux** | The beliefs a conflict rests on, at least one of which has to go. |
-| **Consequence** | Something a worldview is committed to that its owner never stated. |
 
-### What "agree" and "disagree" mean
+## Stances
 
-For a worldview *W* and a proposition *P*, Revival shows one of three stances, all computed from checked
-proofs:
+Each statement has one of three stances for each user:
 
-- **Agrees:** *W* states *P* (the same proposition, whatever it is called, by `unilog find --exact`), or some
-  published proof of *P* rests only on beliefs in *W*. The second case is a **consequence**: *W* agrees
-  without having said so.
-- **Disagrees:** the same, for *P* `=> false`. Or *P* together with *W* proves `false`.
-- **Silent:** neither is known. This is the usual case, and the UI never treats it as a lean either way.
+- **Agree** adds the statement to the user's worldview as one of their beliefs (an axiom stating it).
+- **Disagree** adds its denial (`P => false`).
+- **No stance** adds nothing. It's the default, and what **Skip** and **Not sure** leave. Not-sure marks stay
+  on the user's computer, to decide what Revival asks about next.
 
-"Known" matters. Agreement is found from proofs that exist. A worldview may well be committed to things
-nobody has proved yet, and Revival says "no agreement found", never "doesn't agree". Revival can search for
-proofs itself in the background (later, with AI or a proof searcher), and what it finds becomes known.
+Rules are statements too. "Every lie is wrong" is a card just like "Lying to the murderer is wrong", and
+takes a stance the same way. So agreeing with an argument isn't a separate act. An argument is shown with the
+user's stance on each of its premises. If they agree with every premise, the conclusion follows from their
+beliefs, and Revival says so.
 
-Two different acts are both "agreeing", and the UI keeps them apart:
+Revival also works out stances nobody clicked, and keeps them visibly apart from clicked ones:
 
-- **Agree with a belief or conclusion:** "I hold *P*". Revival adds *P* to the user's worldview as their own
-  belief. They don't take on anyone's reasons.
-- **Accept an argument:** "I'm convinced by this". Revival endorses the argument, which brings its premises
-  into the user's worldview. Before confirming, the UI lists exactly which beliefs that adds, so nobody
-  accepts premises without seeing them.
+- **Follows from your beliefs:** some checked proof of *P* rests only on your beliefs.
+- **Conflicts with your beliefs:** some checked proof of `false` rests on *P* and your beliefs.
 
-Disagreeing adds the denial (`P => false`) to the worldview. **Not sure** is kept only on the user's computer
-and never published: it decides what Revival asks about next.
+Both are found from proofs that exist, so Revival says "nothing found", never "doesn't follow".
+
+### Changing your mind
+
+A stance changes with one click, wherever the card appears, in any direction. The change applies at once,
+with **Undo**, and Revival shows what it did:
+
+- **Consequences gained or lost:** *"'Lying to the murderer is wrong' no longer follows from your beliefs. It
+  depended on 'Every lie is wrong'."*
+- **Conflicts created or resolved.**
+- **Agreement with others:** *"You now agree with @ana on this."*
+
+Changes stay on the user's computer until they publish. Publishing makes a new version of their worldview.
+Old versions stay on IPFS, since nothing there can be deleted, but Revival always shows the current one, with
+its history a click away: *"changed from Agree to Disagree on 3 March"*. Changing one's mind is shown as
+ordinary, never as a mark against anyone.
+
+Revival never refuses a stance because it conflicts with others. People hold inconsistent beliefs and need
+room to explore. Revival marks the conflict and asks about it.
+
+### The loop
+
+This is the heart of using Revival:
+
+1. Revival shows a statement. You click Agree or Disagree.
+2. Revival works out what follows from all your stances together.
+3. When something follows that you haven't taken a stance on, it asks: *"Your beliefs imply this. Do you
+   agree?"* Agree confirms it. Disagree means a conflict.
+4. When your stances conflict, it shows the beliefs involved side by side: *"These can't all be true. Change
+   one?"* Each can be flipped with a click, or the user can leave it for now.
+
+For example, you agree that every lie is wrong, and that answering the murderer at the door falsely is a lie.
+Revival asks: *"So lying to the murderer is wrong. Agree?"* You click Disagree. Revival shows the three
+statements: *"These can't all be true. Which do you want to change?"* Then it offers weaker versions that
+would fit: *"Every lie that harms someone is wrong. Agree?"* You have revised your view, and found where you
+actually stand, without writing anything.
+
+This is Socratic questioning done by software, with every step checked.
+
+## Where statements come from
+
+1. **Authors** write them in Unilog, with readings for their symbols.
+2. **Talk it through.** The user writes, in their own words, what they think, and the AI replies like a
+   conversation partner. As it goes, it pulls out the statements it heard and shows them as cards in the
+   conversation: *"It sounds like you hold this. Agree / Disagree."* Nothing is added without a click.
+3. **From what you already hold.** The AI and the prover suggest statements next to yours:
+   - what follows from your beliefs (with the proof);
+   - weaker and stronger versions of a belief;
+   - possible reasons, when you ask yourself "why do I believe this?": *"Do you hold this because…?"*;
+   - common ground with someone you disagree with: *"You and @ana disagree on this. Do you both agree on
+     this weaker version?"*
+4. **From a document** (later). Paste an article, and the AI lists its claims as cards.
+5. **From other people's worldviews.** Anything anyone has published a stance on.
+
+Rules for statements the AI makes:
+
+- They use existing vocabulary. A new symbol comes with its reading and is marked as new.
+- Unilog checks that each one is well formed before it is shown.
+- They stay on the user's computer. A statement becomes public only when someone takes a stance on it and
+  publishes, so AI can't flood the network with statements nobody holds.
+
+### Wording you can trust
+
+People agree with the sentence they read, but their worldview holds the formula behind it. If the sentence
+misdescribes the formula, their stance is attached to something they didn't mean. With most statements
+written by AI, and most people never opening the formal version, this is the biggest risk in the design.
+
+So the sentence on each card is **generated from the formula, mechanically**, not written freely:
+
+- Each symbol in a vocabulary has a reading with slots: `lies` reads *"{1} is a lie"*, `wrong` reads *"{1} is
+  wrong"*.
+- The logic has fixed readings: `=>` is *"if … then …"*, `\X.` is *"for every X"*, `P => false` is *"it is not
+  the case that P"*.
+
+So `\X. lies X => wrong X` reads *"For every X: if X is a lie, then X is wrong."* The reading can't drift from
+the formula, because it is computed from it. Only a symbol's reading can be wrong, and those are few, shared,
+and looked after by the topic's stewards. The AI may add a smoother sentence above it (*"Every lie is
+wrong"*), but the exact reading is always on the card, and it is what the stance means. Anyone can flag a
+card whose wording seems off.
+
+### Finding what follows
+
+When people only click, nobody writes the inferences, so Revival must find them itself: a prover running on
+the user's computer, over their stances. Most of what clicks produce is simple: rules applied to particular
+cases, chained a few times. A bounded search finds those quickly. Harder proofs are left to AI or a
+dedicated proof searcher, in the background.
+
+The prover only proposes. Every proof it finds is an ordinary Unilog proof, which the checker and the kernel
+verify before Revival shows anything as following. Anyone can publish the proofs it finds, so nobody has to
+find them again.
 
 ## What the user sees
 
@@ -79,14 +179,15 @@ Setup (IPFS node, servers) is automatic, with defaults that work. After that:
    choose to publish it."*
 2. **Pick topics.** A grid of topics, each with a sentence and a sample belief: ethics, physics, economics,
    nutrition, a programming language's design, the rules of a game. Search finds more.
-3. **Where do I stand?** Belief cards from the chosen topics, one at a time, with **Agree**, **Disagree**,
-   **Not sure** and **Skip**. Each card has **Why?**, which shows arguments for and against it, and
-   **It depends**, which opens the composer to write the version the user does hold. Cards are ordered to be
-   informative: beliefs many worldviews take sides on, and those that would produce a consequence or a
-   conflict with what the user already chose, come first.
+3. **Where do I stand?** Statement cards from the chosen topics, one at a time, with **Agree**,
+   **Disagree**, **Not sure** and **Skip**. Each card has **Why?**, which shows arguments for and against it,
+   and **It depends**, which starts a conversation with the AI to find the version the user does hold. Cards
+   are ordered to be informative: statements many worldviews take sides on, and those that would produce a
+   consequence or a conflict with what the user already chose, come first. This is [the loop](#the-loop)
+   from the start.
 4. **Your first map.** After a dozen cards, the home screen fills in, with a short tour of its parts.
 
-No step needs Unilog. Someone can stop after three cards and already see something.
+No step needs Unilog, or any writing. Someone can stop after three cards and already see something.
 
 ### Home: your worldview
 
@@ -181,19 +282,21 @@ its questions, its most contested beliefs (most evenly split), and a **map of wo
 that takes stances in the topic, placed so that those that agree are close together. Clusters show schools of
 thought, discovered from stances rather than labels.
 
-### The composer
+### Talk it through
 
-Writing a belief, argument or question:
+A conversation with the AI, for anyone who has something to say. The user writes in their own words, and the
+AI answers, asks follow-up questions and pulls out the statements it heard, as cards in the conversation. Each
+card shows its exact reading and what agreeing would do (new consequences, new agreements and disagreements,
+any conflict), and the user clicks Agree or Disagree. Statements the user rejects are dropped.
 
-1. The user writes in plain language.
-2. AI drafts the formal version, **reusing existing vocabulary** wherever it fits. Each symbol used is shown
-   with its meaning and topic: *"wrong: an act ought not to be done (Ethics.Core, used by 140 worldviews)"*.
-   Inventing a new symbol is allowed, but the composer says it will connect to nothing yet, and suggests the
-   closest existing ones.
-3. A second, independent translation back into plain language shows what the formal version actually says.
-4. A preview shows what adding it would do: new consequences, new agreements and disagreements, and any
-   conflict, all before anything is saved.
-5. Save keeps it private. Publish is a separate step (below).
+The AI keeps to existing vocabulary. When nothing fits, it proposes a new symbol with its reading, marked as
+new, and says it will connect to nothing yet.
+
+### Writing formally
+
+For authors: an editor with live checking (the Unilog language server), for vocabularies, rules and
+arguments, and for reviewing what the AI drafted. Before saving, it shows the readings of everything written,
+so the author sees what people clicking on it will see.
 
 ### Publishing
 
@@ -212,9 +315,9 @@ and what is still needed.
 | **Same proposition** | Two people's beliefs merged onto one belief page, however named. | `find --exact` |
 | **Agreement and disagreement** | Who holds or denies a belief. | `find --exact` on `P` and `P => false` |
 | **Weaker and stronger versions** | "Close variants". "You agree on the weaker version." | `find` for stronger; weaker needs a reverse `find` |
-| **Consequences** | "Your beliefs imply…" | `rests-on` on published proofs |
+| **Consequences** | "Your beliefs imply…" | Revival's prover, checked by Unilog; `rests-on` on published proofs |
 | **What rests on what** | Size on the map; "what it supports"; "if you dropped this, you'd lose…" | `rests-on`, reversed |
-| **Redundant beliefs** | "This follows from your other beliefs." | A published proof of it from the rest; later, proof search |
+| **Redundant beliefs** | "This follows from your other beliefs." | Revival's prover, or a published proof of it from the rest |
 | **Unused symbols and islands** | "This belief shares no words with anyone yet." | Atom index across packages |
 | **Vocabulary overlap** | Topics two worldviews share; "you and @ana talk about the same things in 2 topics". | Atom index |
 | **Possible synonyms** | "`dishonest` and `lies` may mean the same. Add a bridge?" | AI and gloss comparison; only a suggestion |
@@ -248,6 +351,16 @@ By kind of user. **Core** stories make the first useful version; **later** ones 
 
 ### Anyone keeping a worldview
 
+- *Core.* As someone who doesn't write code, I want to build my worldview only by clicking Agree or Disagree
+  on statements, so that I can take part fully without writing anything.
+- *Core.* As a user, I want to change any stance at any time, in either direction, and see what the change
+  does, so that changing my mind is easy and its effects are clear.
+- *Core.* As a user, I want to say what I think in my own words and get statements to confirm, so that my
+  worldview says what I mean without my learning Unilog.
+- *Core.* As a user, I want each card's wording to match exactly what I'm agreeing to, so that my stances mean
+  what I think they mean.
+- *Core.* As a user, I want to be asked about what my beliefs imply, so that I confirm it or find a conflict
+  I need to resolve.
 - *Core.* As a user, I want my beliefs kept privately on my computer, so that I can think freely before
   deciding what to share.
 - *Core.* As a user, I want to be told what my beliefs imply that I never stated, so that I discover my
@@ -274,15 +387,15 @@ By kind of user. **Core** stories make the first useful version; **later** ones 
 - *Later.* As a debater, I want a live room with turns, an audience and a published record, so that a debate
   produces something permanent and citable.
 
-### Writers
+### Authors
 
-- *Core.* As a writer, I want to write in plain language and get a checked formal version, so that I can take
-  part without writing Unilog.
-- *Core.* As a writer, I want to be shown existing words for what I mean, so that my beliefs connect with
-  other people's.
-- *Core.* As a writer, I want to see what publishing would do before I publish, so that there are no
+- *Core.* As an author, I want to write vocabularies, rules and arguments in Unilog with live checking, and
+  see the readings people will click on, so that what I write is understood as I mean it.
+- *Core.* As an author, I want to review and correct statements the AI drafted, so that common statements are
+  stated well.
+- *Core.* As an author, I want to see what publishing would do before I publish, so that there are no
   surprises about conflicts or what I'm committing to.
-- *Later.* As a writer whose argument doesn't check, I want the missing step suggested, so that I can decide
+- *Later.* As an author whose argument doesn't check, I want the missing step suggested, so that I can decide
   whether I really believe it.
 
 ### Scientists
@@ -331,6 +444,8 @@ By kind of user. **Core** stories make the first useful version; **later** ones 
 
 - *Core.* As someone who maintains a topic's vocabulary, I want to see which symbols are used, by how many
   worldviews, and where meanings are disputed, so that I can keep the vocabulary clear.
+- *Core.* As a steward, I want to see cards whose wording people flagged, so that I can fix the reading of the
+  symbol behind them.
 - *Later.* As a steward, I want suggested synonyms and bridges between my topic and others, so that
   separate conversations can connect.
 
@@ -341,25 +456,10 @@ By kind of user. **Core** stories make the first useful version; **later** ones 
 - *Later.* As a server operator, I want to run a server with one command and share its address, so that my
   community doesn't depend on the project's servers.
 
-## Later: degrees of belief
+## Set aside for now
 
-Holding a belief need not be all or nothing. A user could give each belief a confidence, from "certain" to
-"leaning", and Revival can use it when beliefs conflict, as long as it stays separate from the logic, which
-remains all or nothing.
-
-When a conflict rests on beliefs *a₁ … aₙ*, they can't all be true. Probability theory then requires that
-their doubts add up to at least 1:
-
-> (1 − c(a₁)) + … + (1 − c(aₙ)) ≥ 1, where c(a) is the confidence in *a*.
-
-This follows from the union bound: if the doubts summed to less than 1, the chance that all the beliefs
-hold would be above 0, but they can't all hold. So Revival can tell a user, precisely: *"You're 95% sure of
-each of these two beliefs, and they conflict. That can't be: your doubts sum to 10%, and they need to sum to
-at least 100%."* It can then suggest which to lower: the belief held with least confidence, or the one whose
-lowering costs least in what rests on it. The same bound gives each conclusion a floor: an argument from
-beliefs with confidences *c₁ … cₙ* gives its conclusion at least 1 − Σ(1 − cᵢ).
-
-Confidences are personal and stay local unless the user publishes them. They never affect what checks.
+**Degrees of belief.** A confidence for each stance, and a precise rule for which belief should give way in a
+conflict, are worth doing once the basics work. The sketch is in this document's history.
 
 ## Open questions
 
@@ -372,3 +472,9 @@ Confidences are personal and stay local unless the user publishes them. They nev
    Recommended: show counts with that caveat, list followed worldviews first, and never rank beliefs by count.
 4. **Where topics come from.** Anyone can publish a vocabulary. Does Revival show every one, or curate a
    starting set? Recommended: a starting set from the default servers, with anything else found by search.
+5. **When stances are published.** Publishing only when the user says so (recommended: nothing sensitive is
+   ever shared by accident, with a reminder when there are unpublished changes), or automatically for users
+   who choose it.
+6. **Who can fix a symbol's reading.** A reading is part of its vocabulary package, so fixing one is a new
+   version of the vocabulary, and stances on the old version don't move automatically. Revival needs a way to
+   offer users the corrected statement: *"The wording of this card was fixed. Do you still agree?"*
