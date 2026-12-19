@@ -1,6 +1,7 @@
 # Design: Revival
 
-Status: proposal. Nothing here is implemented.
+Status: proposal. Nothing here is implemented. What the first version does is in
+[Revival version 1](revival-v1.md), which wins where the two differ.
 
 Revival is a platform for formal debate built on Unilog and DPM. People state beliefs, argue from them and
 attack each other's arguments, and every argument is checked. Nobody has to trust a server, and nobody's
@@ -21,8 +22,9 @@ identity counts toward anything.
 - **Servers can leave things out, but they can't lie.** Finding packages needs indexes, which are servers.
   Every result an index returns is re-checked by the client, so a dishonest index can hide an attack but
   cannot invent one. Querying several indexes makes hiding hard.
-- **AI proposes and Unilog decides.** AI drafts formalizations, searches for refutations and suggests missing
-  premises. Nothing it says counts until it is a package that checks.
+- **No built-in AI.** Revival must allow heresy, and most AI is run by a few providers whose records
+  governments can demand, so Revival never sends anyone's beliefs to one. Version 1 has no AI. Later, users
+  can plug in a model of their own choosing, and then AI proposes and Unilog decides.
 
 ```
  ┌──────────────────────────────── Revival (desktop application) ────────────────────────────────┐
@@ -142,6 +144,10 @@ only trusts a verdict it has computed itself, or one it rechecks.
 can inflate them.
 
 ## AI: it proposes, Unilog decides
+
+Not in version 1. When it comes, it is an optional plug-in that each user points at a model of their own
+choosing, which can run on their own computer, with no default provider and no Revival service in between
+(see [AI later](revival-v1.md#ai-later)). The uses below are what such a plug-in could do.
 
 AI fits here safely because everything it produces is checked. Each use, from most to least important:
 

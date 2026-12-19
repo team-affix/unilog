@@ -4,14 +4,19 @@ Status: proposal. Nothing here is implemented. This is the user-facing half of [
 people see, what they can do, and what Revival tells them. The architecture is in that document. This one
 replaces its "The interface" section.
 
+**Version 1 is [Revival version 1](revival-v1.md), and it has no AI.** This document describes where Revival
+may go after that. Everything it says about AI is for later, and then only as an optional plug-in that each
+user points at a model of their own choosing, possibly on their own computer. Where this document and
+version 1 differ, version 1 wins.
+
 ## Starting points
 
 1. **Most people only click.** Most users will never write anything formal, and many will write nothing at
    all. They read statements as plain sentences and click **Agree** or **Disagree**, and their worldview is
    built from those clicks. Revival writes the Unilog for them.
-2. **AI supplies most of the statements, Unilog checks them, and people decide.** AI turns what people say
-   into statements, and suggests statements from what they already hold. No statement joins anyone's
-   worldview without that person's click.
+2. **Authors supply the statements, Unilog checks them, and people decide.** Later, a user's own AI, if they
+   plug one in, can help turn what they say into statements. No statement joins anyone's worldview without
+   that person's click.
 3. **Changing your mind is one click.** Any stance can go from Agree to Disagree, to no stance, and back, at
    any time. Revival shows what the change does.
 4. **Formal is optional, never hidden.** Revival is not an editor. The Unilog behind any statement or argument
@@ -21,8 +26,8 @@ replaces its "The interface" section.
    different words, so early on most belief sets won't touch at all. Most of what Revival shows will be
    *who holds this*, *who rejects it*, *what follows from it* and *what it rests on*.
 6. **Shared vocabulary is what makes everything else work.** Nothing connects until people use the same
-   symbols for the same ideas. Because AI writes most statements, it can keep to existing vocabulary, which
-   makes this much easier than if everyone wrote their own.
+   symbols for the same ideas. So Revival suggests existing symbols whenever someone writes, and marks new
+   ones.
 7. **Private until published.** Beliefs about politics, religion or health are sensitive, and publishing to
    IPFS is permanent. Everything a user does stays on their computer until they publish it, explicitly.
    Revival can compare a user's private stances with everything public, because all analysis runs locally,
@@ -36,7 +41,7 @@ replaces its "The interface" section.
 | **People with something to say** | Say it in their own words, in a conversation with the AI, which turns it into statements they confirm with a click. | The statement's exact reading (below). |
 | **Authors** | Write vocabulary, rules and arguments in Unilog, or review and fix what AI drafts. | All of it. |
 | **Vocabulary stewards** | Keep a topic's symbols and their readings clear. | All of it. |
-| **AI** | Drafts statements and searches for proofs. | Its work counts only as statements someone clicks on and proofs Unilog checks. |
+| **AI (later, optional, the user's own)** | Drafts statements and searches for proofs. | Its work counts only as statements someone clicks on and proofs Unilog checks. |
 
 A few people and the AI produce statements, and everyone else reacts to them. The reactions are not a side
 feature: they are what each person holds, and most of the analysis is about them.
