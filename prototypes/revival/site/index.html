@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Revival prototype</title>
+<meta name="claude:search" content="A working prototype of Revival, a desktop app for seeing and editing a belief package written in the Unilog logic language. Beliefs show as cards grouped by package and module, axioms and inferences drawn differently, and a packages view draws the dependency tree as a graph. Adding a theorem checks it with the real Unilog checker running in the page. Resembles a knowledge map or argument mapping tool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span>Revival</div>
+  <div class="pkg"><b>my-beliefs</b><span>Heron7f3a · not published</span></div>
+  <nav class="views" aria-label="View">
+    <button id="v-beliefs" class="on" type="button">Beliefs</button>
+    <button id="v-packages" type="button">Packages</button>
+  </nav>
+  <div class="search">
+    <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Search names, symbols or propositions" aria-label="Search">
+    <div id="results" hidden></div>
+  </div>
+  <button id="source-btn" class="ghost" type="button">Source</button>
+  <button id="new-btn" class="primary" type="button">+ New theorem</button>
+</header>
+
+<div id="banner" role="alert" hidden></div>
+
+<main id="beliefs" class="view">
+  <aside id="scopes" aria-label="What to show"></aside>
+  <section id="cards" aria-live="polite"></section>
+  <aside id="detail"></aside>
+</main>
+
+<main id="packages" class="view" hidden>
+  <section id="graph-wrap"><svg id="graph" role="img" aria-label="Dependency tree of my-beliefs"></svg></section>
+  <aside id="pkg-detail"></aside>
+</main>
+
+<aside id="source" hidden aria-label="Source files">
+  <div class="src-head">
+    <b>Source</b>
+    <span id="src-tabs"></span>
+    <button id="src-close" class="ghost" type="button" aria-label="Close source">Close</button>
+  </div>
+  <p class="hint">Your package's Unilog files. Save, and Revival reloads, just as it does when you save from your own editor.</p>
+  <textarea id="src-text" spellcheck="false" aria-label="File contents"></textarea>
+  <div class="src-foot">
+    <button id="src-save" class="primary" type="button">Save <kbd>Ctrl+S</kbd></button>
+    <button id="src-reset" class="ghost" type="button">Reset to the sample</button>
+  </div>
+</aside>
+
+<dialog id="new-dialog">
+  <form id="new-form" method="dialog">
+    <h2>New theorem</h2>
+    <label for="f-name">Name</label>
+    <input id="f-name" autocomplete="off" spellcheck="false" placeholder="lying_harms_trust">
+    <label for="f-prop">Proposition</label>
+    <div class="insert">
+      <input id="f-prop" class="mono" autocomplete="off" spellcheck="false" placeholder="\X. lies X => harms X">
+      <div class="ins-row">
+        <button type="button" data-ins="\X. ">for every</button>
+        <button type="button" data-ins=" => ">if … then</button>
+        <button type="button" data-ins=" => false">not</button>
+      </div>
+    </div>
+    <p id="f-reading" class="reading"></p>
+    <label for="f-proof">Proof <span>optional: leave it empty for an axiom</span></label>
+    <input id="f-proof" class="mono" autocomplete="off" spellcheck="false" placeholder="honesty_matters lie_to_murderer">
+    <label for="f-module">Module</label>
+    <select id="f-module"></select>
+    <div id="f-symbols"></div>
+    <p id="f-status" class="status"></p>
+    <div class="actions">
+      <button id="f-cancel" class="ghost" type="button">Cancel</button>
+      <button id="f-add" class="primary" type="submit" disabled>Add</button>
+    </div>
+  </form>
+</dialog>
+
+<p class="sample-note">Sample packages from Unilog's examples, with made-up CIDs. Theorems are checked by the real Unilog checker, running in this page. Changes are kept in this browser only.</p>
+
+<script src="packages.js"></script>
+<script src="unilog.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

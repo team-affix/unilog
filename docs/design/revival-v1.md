@@ -34,7 +34,7 @@ document, this one wins.
 Revival is for two things, and anyone can do both:
 
 - **Creating:** writing statements, meaning beliefs, rules and arguments, for yourself and for others to take
-  a stance on. Done with the **+** card (you write only the proposition), or in any editor.
+  a stance on. Done with **New theorem** (a name, a proposition and, optionally, a proof), or in any editor.
 - **Taking stances:** reading statements other people wrote, and clicking **Agree** or **Disagree**.
 
 Both happen on the same screen. There is no separate creator mode.
@@ -48,7 +48,7 @@ my-beliefs/
 ├── (DPM's manifest)     the package's dependencies, by CID
 ├── unilog.json          { "roots": [".", "deps/*"], "check": ["Ana"] }
 ├── Ana/
-│   ├── Beliefs.ul       beliefs you wrote yourself: the + card adds them here
+│   ├── Beliefs.ul       theorems you wrote yourself: New theorem adds them here
 │   └── Stances.ul       your Agree and Disagree on other people's statements
 └── deps/<cid>/…         the packages it depends on, installed by DPM
 ```
@@ -191,7 +191,7 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
 
   | Card | Stance |
   |---|---|
-  | Solid green, ✓ Mine | Your own belief, from the + card or an editor. |
+  | Solid green, ✓ Mine | Your own theorem, from New theorem or an editor. |
   | Solid green, ✓ Agree | You agreed with it, so it's in your package. |
   | Green outline, ✓ Adopted | In a package you depend on, so you believe it. |
   | Solid red, ✗ Disagree | You disagreed with it. |
@@ -209,41 +209,46 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
 (`\X.` is "for every X", `=>` is "if … then", `P => false` is "not P"). Symbols are shown as written, so the
 card can't say anything the formula doesn't. Readings for symbols ("{1} is a lie") can come later.
 
-### The + card
+### New theorem
 
-Clicking **+** opens a rounded card:
+**+ New theorem** opens a rounded card with three fields:
 
 ```
 ╭──────────────────────────────────────────────────────────╮
-│  New belief                                              │
+│  New theorem                                             │
 │                                                          │
-│  Name        [ harm_is_wrong                         ]   │
-│  I believe   [ \X. harms X => wrong X                ]   │
-│              For every X: if harms X, then wrong X.      │
-│              ✓ Well formed. Uses: wrong (in 3 packages), │
-│                harms (new: used nowhere else)            │
-│  Module      [ Heron7f3a.Beliefs ▾ ]                     │
-│  ▸ Prove it from other statements                        │
+│  Name         [ lie_harms                            ]   │
+│  Proposition  [ harms answering_the_murderer         ]   │
+│               (for every) (if … then) (not)              │
+│               harms answering_the_murderer               │
+│  Proof        [ honesty_matters lie_to_murderer      ]   │
+│               optional: leave it empty for an axiom      │
+│  Module       [ Heron7f3a.Beliefs ▾ ]                    │
+│  harms · in 3    answering_the_murderer · in 4           │
+│  ✓ Unilog: an inference. The proof checks, and it rests  │
+│    on 2 axioms: lie_to_murderer, honesty_matters.        │
 │                                         [ Cancel ] [Add] │
 ╰──────────────────────────────────────────────────────────╯
 ```
 
-- **Name** is the statement's tag. Revival suggests one from the proposition, and checks that it's a valid name
-  and not taken in the module.
-- **I believe** is the proposition, in Unilog. Under it, as you type: how the card will read, whether it is
-  well formed (errors in plain words), and the symbols it uses.
-- **Symbols.** Typing suggests symbols that are already in use, from your package and everything loaded, with
-  how widely each is used. A symbol used nowhere else is marked **new**, and one that looks like a typo of an
-  existing one gets *"Did you mean `wrong`?"* Shared symbols are what let beliefs meet, so this matters, and
-  it needs no AI.
-- **Buttons** insert "for every", "if … then" and "not", for people who don't know the syntax yet.
-- **Prove it from other statements** (optional, for creators) opens a third field for a proof, checked live.
-  With a proof, the statement is an argument rather than a belief.
-- **Add** writes `harm_is_wrong : \X. harms X => wrong X;` (or `name : P = proof;`) at the end of the module,
-  and the new card appears, selected. Revival checks the result before writing anything, so a card that
-  doesn't check is never written: it stays open with the error.
+- **Name** is the theorem's tag. Revival checks that it's a valid name and not taken in the module.
+- **Proposition** is what the theorem says, in Unilog. Under it, as you type: how the card will read, and
+  errors in plain words. Buttons insert "for every", "if … then" and "not", for people who don't know the
+  syntax yet.
+- **Proof** is optional. Leave it empty and the theorem is an axiom: a belief held without argument. Fill it
+  in and Unilog checks it, and the theorem is an inference.
+- **Revival never decides which kind a theorem is.** Unilog does, from whether it has a proof, and Revival
+  shows what Unilog reports (as `unilog summary --json` gives each declaration's `kind`). Axioms and inferences
+  are drawn differently everywhere: axioms as solid bubbles, inferences as outlined cards marked ∴ with what
+  they rest on.
+- **Symbols** used in the proposition are listed with how widely each is used in what's loaded. A symbol used
+  nowhere else is marked **new**, and one that looks like a typo of an existing one gets *"Did you mean
+  `harms`?"* Shared symbols are what let beliefs meet, so this matters, and it needs no AI.
+- **Add** writes `name : proposition;` or `name : proposition = proof;` at the end of the module, and the new
+  card appears, selected. Revival checks the result with Unilog before writing anything, so a theorem that
+  doesn't check is never written: the card stays open with Unilog's error.
 
-The same card edits one of your beliefs (**Edit** on its card), and opens prefilled from **Disagree, and say
+The same card edits one of your theorems (**Edit** on its card), and opens prefilled from **Disagree, and say
 what I believe instead**.
 
 ### Search
@@ -314,7 +319,8 @@ A view of the packages themselves, drawn as a graph you can move around in, not 
 - **Your tree.** The open package is the root, and every package it depends on is a node, with arrows from
   each package to what it depends on. Every node in the tree is believed. A node's size shows how many
   statements it holds, and a mark shows any conflict in it.
-- **On this computer.** Packages pinned in your local IPFS node that aren't in your tree float around it,
+- **On this computer.** DPM packages pinned in your local IPFS node that contain Unilog (`.ul`) files, and
+  aren't in your tree, float around it,
   dimmed: things you have, but don't believe. This part needs Kubo running. Without it, Revival shows your
   tree only.
 - **Selecting a package** opens its details: name and CID, its modules, how many beliefs and arguments it
@@ -370,7 +376,7 @@ directly, which is why most of Revival works without DPM or Kubo:
 
 | Works with only the files | Needs DPM and a running Kubo |
 |---|---|
-| Viewing, search, the dependency tree, stances, the + card, conflicts, what follows, changing your mind about your own statements | Publishing, opening and browsing by CID, adopting and dropping packages, packages pinned on this computer |
+| Viewing, search, the dependency tree, stances, New theorem, conflicts, what follows, changing your mind about your own statements | Publishing, opening and browsing by CID, adopting and dropping packages, packages pinned on this computer |
 
 The four calls sit behind one small interface. If people later want another package manager, the commands
 Revival runs for each can be made configurable.
@@ -414,7 +420,7 @@ Not in version 1. When it comes:
   model servers already offer, and has no default provider, no bundled key and no service of its own in
   between. An offline model, such as the one you are building, would plug in here.
 - **Shows what it sends,** before sending.
-- **Drafts only.** It fills in the + card's fields, for example a proposition from an English sentence. It
+- **Drafts only.** It fills in New theorem's fields, for example a proposition from an English sentence. It
   never writes to the package itself: only the user's **Add** does, and Unilog checks everything.
 
 ## Not in version 1
@@ -446,7 +452,7 @@ Not in version 1. When it comes:
 **DPM**
 
 - Packing, installing by CID into `deps/`, adding and removing dependencies, and listing the DPM packages
-  pinned in the local node, all callable from Revival.
+  pinned in the local node that contain `.ul` files, all callable from Revival.
 - Manifests that Revival can read without DPM installed, for the dependency tree.
 
 ## Building it
@@ -457,10 +463,13 @@ Each step can be used on its own:
    dependency tree in the packages view, and live reload when files are saved.
 2. **Stances.** Agree, Disagree and No stance, written to `Stances.ul`, and stances read back from the
    files. Changing your mind about your own statements.
-3. **The + card.** Writing beliefs and arguments, with symbol suggestions.
+3. **New theorem.** Writing axioms and inferences, with symbol suggestions.
 4. **Conflicts and consequences.** The three kinds of conflict, and what follows from your beliefs, including
    the simple search.
 5. **DPM.** Publish, open and browse by CID, adopt and drop packages, and packages pinned on this computer.
+
+A clickable prototype of steps 1 and 3 is in [`prototypes/revival`](../../prototypes/revival), with sample
+packages and the real Unilog checker running in the browser.
 
 ## Open questions
 
