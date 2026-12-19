@@ -246,6 +246,27 @@ Clicking **+** opens a rounded card:
 The same card edits one of your beliefs (**Edit** on its card), and opens prefilled from **Disagree, and say
 what I believe instead**.
 
+### Search
+
+One search box, at the top of the window (also **Ctrl+K**), over everything loaded: your folder, and any
+folder or package you're browsing. Choosing a result selects its card. Results are grouped by how they
+matched:
+
+- **Names:** declarations whose name contains the words (`lying` finds `lying_is_wrong`), and modules and
+  packages by name.
+- **Symbols:** every statement that uses a symbol (`lies`), with how widely each symbol is used.
+- **Text:** the words anywhere in the files, comments included.
+- **Formal matches,** when what you type is a proposition. Uppercase names are variables, as in Unilog:
+  - **Proves this:** statements that give it directly, the same or more general (Unilog's `find`).
+    `wrong bob` finds `\X. wrong X`.
+  - **Matches this pattern:** statements that are special cases of it (`find` the other way round).
+    `wrong X` finds `wrong answering_the_murderer`.
+  - **Concludes this:** rules whose conclusion matches, whatever their premises. `wrong X` finds
+    `\X. lies X => wrong X`. This is how to ask "what argues that something is wrong?"
+
+Filters narrow the results: where (what I believe, what I'm browsing, or both), kind (beliefs or arguments),
+and stance.
+
 ### Conflicts
 
 Version 1 finds conflicts without a prover:
@@ -277,8 +298,7 @@ forth like this is how someone refines their view without writing anything.
 
 The first screen offers:
 
-- **Create a new belief folder:** choose a folder and a namespace. If DPM is installed, Revival offers to make
-  it a DPM package too, which publishing needs.
+- **Create a new belief folder:** choose a folder and a namespace.
 - **Open a folder:** any folder of Unilog files.
 - **Open by CID** (with DPM): Revival fetches a published package and its dependencies into a folder you choose.
 
@@ -304,18 +324,29 @@ indexes in the main design.
 
 ### Publishing
 
-Publishing needs DPM. If the folder isn't a DPM package yet, **Publish** offers to make it one.
+**Publish** runs `dpm pack` on the open folder, whatever manages it: DPM, git, or nothing at all. Packing
+puts the package into the IPFS node on your computer (Kubo) and gives it its CID. Publishing is the only
+thing in Revival that needs DPM and a running node. If either is missing, Revival says what to install or
+start, and everything else keeps working.
 
-**Publish** shows what changed since you last published, as statements and stances rather than code, and says
-plainly that published packages can't be deleted, only replaced by newer versions. Then it packs the folder
-with DPM, which gives the package its CID, and pushes it to the servers you've configured, if any. A package
-only your own node has can be fetched only while your computer is online, which is why pushing to servers
-matters. Revival shows the new CID.
+What goes into the package:
+
+- **Dependencies DPM installed** are left out, and referred to by their CIDs. DPM knows where they came from.
+- **Everything else in the folder** goes in, including packages copied in by hand. They came from somewhere
+  DPM doesn't know, so they have to travel with the package.
+
+Either way, whoever opens the CID gets exactly the set of beliefs you had when you packed it.
+
+Before packing, Revival shows what changed since you last published, as statements and stances rather than
+code, and says plainly that a published package can't be deleted, only replaced by newer versions. **Packing
+is publishing:** once the package is in your node, anyone who learns its CID can fetch it while your node is
+online. Revival then shows the new CID, and can also push it to the servers you've configured, if any
+(`dpm push`), so that it stays available when your computer is off.
 
 ### How Revival uses DPM
 
-Revival never needs DPM to show or edit beliefs. It calls DPM for four things only: making a folder a
-package, packing and pushing it, fetching a package by CID, and adding or removing a dependency. Revival
+Revival never needs DPM to show or edit beliefs. It calls DPM for three things only: packing (and pushing)
+the open folder, fetching a package by CID, and adding or removing a dependency. Revival
 keeps these behind one small interface, with DPM as its only implementation in version 1. Revival stays
 decoupled from DPM, and works the same in folders DPM has never touched.
 
@@ -384,27 +415,29 @@ Not in version 1. When it comes:
   outside every root in `unilog.json` can't be loaded as a module, so Revival must point it out.
 - For **Agree with the argument**: copying an argument with its premises into another module, renaming what
   would clash. `unilog proof --flat` already lists everything a proof relies on, in order.
+- For search: `find` the other way round (statements that are special cases of a query). Matching only the
+  conclusion of a rule is Revival's own, on top of the same matching.
 - The readable rendering of a proposition ("for every X: if …, then …").
 - Two dependencies providing the same module are an error today. Until Unilog can tell them apart, Revival
   must refuse to adopt a package that would add such a dependency, and say why.
 
 **DPM**
 
-- Making a folder a package, installing by CID into `deps/`, adding and removing dependencies, packing and
-  pushing, all callable from Revival. All optional: Revival works without DPM installed.
+- Packing any folder, whether or not DPM manages it, installing by CID into `deps/`, adding and removing
+  dependencies, and pushing, all callable from Revival. All optional: Revival works without DPM installed.
 
 ## Building it
 
 Each step can be used on its own:
 
-1. **Viewer.** Open a folder, show cards by package and module, the detail panel, scopes, and live
-   reload when files are saved.
+1. **Viewer.** Open a folder, show cards by package and module, the detail panel, scopes, search, and
+   live reload when files are saved.
 2. **Stances.** Agree, Disagree and No stance, written to `Stances.ul`, and stances read back from the
    files. Adopting and dropping packages. Changing your mind, including about a statement in a dependency.
 3. **The + card.** Writing beliefs and arguments, with symbol suggestions.
 4. **Conflicts and consequences.** The three kinds of conflict, and what follows from your beliefs, including
    the simple search.
-5. **DPM.** Make a folder a package, open and browse by CID, adopt by CID, publish.
+5. **DPM.** Publish, open and browse by CID, adopt by CID.
 
 ## Open questions
 
