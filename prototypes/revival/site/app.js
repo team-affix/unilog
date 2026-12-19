@@ -1562,6 +1562,70 @@
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && state.form) { e.preventDefault(); if (state.form.mode === 'module') addModule(); else if (writing()) saveForm(); }
     if (e.key === 'Escape') { $('results').hidden = true; $('tip').hidden = true; }
   });
+  // The side panel's width. Drag its left edge (or use the arrow keys on it) to resize it; its button widens it to
+  // half the window, or puts it back. Kept in this browser, apart from the belief sets.
+  const SIDE_KEY = 'revival-side-width';
+  const sideDefault = () => (matchMedia('(max-width: 1100px)').matches ? 320 : 360);
+  const sideMax = (view) => {
+    const scopes = $('scopes');
+    const left = view.id === 'beliefs' && scopes.offsetWidth && scopes.offsetHeight > view.clientHeight / 2 ? scopes.offsetWidth : 0;
+    return Math.max(sideDefault(), view.clientWidth - left - 300); // leave the graph at least 300px
+  };
+  let sideW = null; // null: the default width
+  try { sideW = JSON.parse(localStorage.getItem(SIDE_KEY) || 'null'); } catch {}
+  function setSide(w, keep = true) {
+    const view = document.querySelector('.view:not([hidden])') || $('beliefs');
+    sideW = w == null ? null : Math.round(Math.min(Math.max(w, 280), sideMax(view)));
+    if (sideW == null || sideW === sideDefault()) document.documentElement.style.removeProperty('--side-w');
+    else document.documentElement.style.setProperty('--side-w', sideW + 'px');
+    const now = sideW ?? sideDefault();
+    for (const g of document.querySelectorAll('.grip')) {
+      const wide = now > sideDefault() + 40;
+      g.classList.toggle('wide', wide);
+      g.setAttribute('aria-valuenow', now);
+      const b = g.querySelector('.widen');
+      b.title = b.ariaLabel = wide ? 'Put the panel back to its usual width' : 'Widen the panel';
+    }
+    if (keep) try { localStorage.setItem(SIDE_KEY, JSON.stringify(sideW)); } catch {}
+  }
+  setSide(sideW, false);
+  addEventListener('resize', () => setSide(sideW, false));
+  for (const g of document.querySelectorAll('.grip')) {
+    g.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 || e.target.closest('.widen')) return;
+      e.preventDefault();
+      const view = g.parentElement, right = view.getBoundingClientRect().right;
+      g.setPointerCapture(e.pointerId);
+      g.classList.add('drag');
+      document.body.classList.add('resizing');
+      const move = (ev) => setSide(right - ev.clientX, false);
+      const up = () => {
+        g.removeEventListener('pointermove', move);
+        g.classList.remove('drag');
+        document.body.classList.remove('resizing');
+        setSide(sideW);
+      };
+      g.addEventListener('pointermove', move);
+      g.addEventListener('pointerup', up, { once: true });
+      g.addEventListener('pointercancel', up, { once: true });
+    });
+    g.addEventListener('dblclick', (e) => { if (!e.target.closest('.widen')) setSide(null); });
+    g.addEventListener('keydown', (e) => {
+      if (e.target !== g) return;
+      const now = sideW ?? sideDefault(), step = e.shiftKey ? 120 : 40;
+      if (e.key === 'ArrowLeft') setSide(now + step);
+      else if (e.key === 'ArrowRight') setSide(now - step);
+      else if (e.key === 'Home') setSide(null);
+      else if (e.key === 'End') setSide(Infinity);
+      else return;
+      e.preventDefault();
+    });
+    g.querySelector('.widen').addEventListener('click', () => {
+      const view = g.parentElement;
+      if (g.classList.contains('wide')) setSide(null);
+      else setSide(Math.max(560, view.clientWidth * 0.5));
+    });
+  }
   $('v-beliefs').addEventListener('click', () => setView('beliefs'));
   $('v-packages').addEventListener('click', () => setView('packages'));
   $('new-btn').addEventListener('click', openNew);

@@ -53,6 +53,7 @@ step.
 - Select a theorem with implications in it, such as `tollens` or a kept refutation: the panel lays it out, one
   antecedent per line and the conclusion under a bar (**As a sentence** switches back), and shows the proof
   step by step, each line with what it proves and what it is by.
+- Drag the side panel's left edge, or click the button on it, to make the panel wider.
 - Search for `lying`, for the symbol `lies`, or for the pattern `wrong X`.
 - **Cards** shows the same theorems as cards.
 - **Packages**: the dependency graph, with pinned packages outside the tree around it. Drag those too.

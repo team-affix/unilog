@@ -232,7 +232,9 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
   it; assumptions open a scope, marked down its side. Every line's proposition comes from Unilog, as it
   checked the proof. Then the **proposition**
   and, for an inference, the **proof**, each in a box of its own as Unilog source, to read or copy (when the
-  file leaves the proposition out, the box shows what Unilog works out, and says so). Then the stance
+  file leaves the proposition out, the box shows what Unilog works out, and says so).
+  The panel can be made wider, for a long proof: drag its left edge, or click the button on that edge to widen
+  it to half the window (click again to put it back). Its width is kept from one session to the next. Then the stance
   buttons, what it rests on and what it supports (each with your stance), any conflict it's in, its module,
   package and file, and **Copy source** for the whole theorem. **Edit** changes one of your own theorems
   (below). A theorem in a dependency can't be changed, because its package is fixed by its CID; **Edit a

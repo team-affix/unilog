@@ -73,9 +73,21 @@ code, textarea, input { font-family: var(--mono) }
 #banner b { color: var(--fire) }
 
 /* Layout */
-.view { flex: 1; display: grid; min-height: 0 }
-#beliefs { grid-template-columns: 220px minmax(0, 1fr) 360px }
-#packages { grid-template-columns: minmax(0, 1fr) 360px }
+.view { flex: 1; display: grid; min-height: 0; position: relative }
+:root { --side-w: 360px }
+#beliefs { grid-template-columns: 220px minmax(0, 1fr) var(--side-w) }
+#packages { grid-template-columns: minmax(0, 1fr) var(--side-w) }
+/* The panel's left edge: drag it to make the panel wider or narrower; its button widens it at once, or puts it back */
+.grip { position: absolute; top: 0; bottom: 0; right: var(--side-w); width: 12px; margin-right: -6px; z-index: 5; cursor: col-resize; touch-action: none; display: flex; align-items: center; justify-content: center }
+.grip::before { content: ''; position: absolute; top: 0; bottom: 0; left: 5px; width: 2px; background: transparent; transition: background .15s }
+.grip:hover::before, .grip:focus-visible::before, .grip.drag::before { background: var(--fire) }
+.grip:focus-visible { outline: none }
+body.resizing { cursor: col-resize; user-select: none }
+body.resizing .stage { pointer-events: none }
+.widen { position: relative; width: 22px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 99px; background: var(--bg); color: var(--soft); cursor: pointer; font-size: 15px; line-height: 1; box-shadow: 0 2px 8px #0002 }
+.widen::after { content: '‹' }
+.grip.wide .widen::after { content: '›' }
+.widen:hover { color: var(--fire); border-color: var(--fire) }
 #scopes { border-right: 1px solid var(--line); padding: 14px 10px; overflow: auto }
 #scopes h3 { font-size: 12px; color: var(--soft); font-weight: 600; margin: 16px 8px 4px }
 #scopes button {
@@ -262,8 +274,9 @@ details.gen summary { cursor: pointer; font-size: 13px; color: var(--soft); padd
 .sample-note { margin: 0; padding: 6px max(16px, 2vw); font-size: 13px; color: var(--soft); border-top: 1px solid var(--line) }
 
 @media (max-width: 1100px) {
-  #beliefs { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto minmax(0, 1fr) }
-  #packages { grid-template-columns: minmax(0, 1fr) 320px }
+  :root { --side-w: 320px }
+  #beliefs { grid-template-columns: minmax(0, 1fr) var(--side-w); grid-template-rows: auto minmax(0, 1fr) }
+  #beliefs .grip { top: 49px }
   #scopes { grid-column: 1 / -1; border-right: 0; border-bottom: 1px solid var(--line); display: flex; gap: 4px; overflow-x: auto; padding: 6px 8px }
   #scopes h3 { display: none }
   #scopes button { width: auto; flex: none; white-space: nowrap; min-height: 36px }
@@ -271,6 +284,7 @@ details.gen summary { cursor: pointer; font-size: 13px; color: var(--soft); padd
 @media (max-width: 720px) {
   body { height: auto; overflow: auto }
   .view { display: block }
+  .grip { display: none }
   #side, #pside { border-left: 0; border-top: 1px solid var(--line) }
   #canvas, #pcanvas { height: 72vh }
   #cards { overflow: auto }
