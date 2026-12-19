@@ -221,8 +221,17 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
 
   Arguments carry a small "∴ 2 premises" mark. Selecting a card dims everything except what it rests on
   and what rests on it.
-- **Right: the selected statement.** The statement in words and its description; then its **proposition**
-  and, for an inference, its **proof**, each in a box of its own as Unilog source, to read or copy (when the
+- **Right: the selected statement.** What it says, **laid out**, and its description. Laid out, a "for every"
+  opens an indented block, and a chain of implications is a rule: one line per antecedent (*if*, *and*), a
+  bar, and the conclusion under it (*then*), so that a long implication, like a refutation with five
+  antecedents, reads one antecedent at a time. An antecedent that is itself a rule is laid out the same way,
+  inside it, and when the proof begins by assuming the antecedents, each carries the name the proof gives it.
+  A switch shows it **as a sentence** instead (*not all of: …*), and the choice is remembered. For an
+  inference, **Proof, step by step** follows: from the conclusion down, each line is what a step proves and
+  what it is by (a theorem, which can be clicked, or an assumption), with the steps it needs indented under
+  it; assumptions open a scope, marked down its side. Every line's proposition comes from Unilog, as it
+  checked the proof. Then the **proposition**
+  and, for an inference, the **proof**, each in a box of its own as Unilog source, to read or copy (when the
   file leaves the proposition out, the box shows what Unilog works out, and says so). Then the stance
   buttons, what it rests on and what it supports (each with your stance), any conflict it's in, its module,
   package and file, and **Copy source** for the whole theorem. **Edit** changes one of your own theorems

@@ -50,6 +50,9 @@ step.
   false. It rests on no axioms, so adding it to `my-beliefs` adopts none of the five and imports nothing.
 - **+ Open or create**, in the left column: open a package folder that isn't open, or create a new package.
   **Close this belief set** is in a set's panel.
+- Select a theorem with implications in it, such as `tollens` or a kept refutation: the panel lays it out, one
+  antecedent per line and the conclusion under a bar (**As a sentence** switches back), and shows the proof
+  step by step, each line with what it proves and what it is by.
 - Search for `lying`, for the symbol `lies`, or for the pattern `wrong X`.
 - **Cards** shows the same theorems as cards.
 - **Packages**: the dependency graph, with pinned packages outside the tree around it. Drag those too.

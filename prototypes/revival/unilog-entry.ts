@@ -24,17 +24,22 @@ export interface Decl {
     proof?: ProofTree;
 }
 
-/** A proof, resolved: a use of a declaration (by key), of an assumption (by name), an application, or an assumption. */
-export type ProofTree =
+/**
+ * A proof, resolved: a use of a declaration (by key), of an assumption (by name), an application, or an assumption.
+ * Each step has what it proves at that point (`prop`), as Unilog worked it out.
+ */
+export type ProofTree = { prop: string } & (
     | { k: 'use'; key: string }
     | { k: 'var'; name: string }
     | { k: 'app'; fn: ProofTree; arg: ProofTree }
-    | { k: 'lam'; param: string; body: ProofTree };
+    | { k: 'lam'; param: string; body: ProofTree }
+);
 
-function tree(p: Derivation): ProofTree {
-    if (p.k === 'use') return p.decl ? { k: 'use', key: keyOf(p.decl) } : { k: 'var', name: p.text };
-    if (p.k === 'apply') return { k: 'app', fn: tree(p.fn), arg: tree(p.arg) };
-    return { k: 'lam', param: p.param, body: tree(p.body) };
+function tree(p: Derivation, printer: Printer): ProofTree {
+    const prop = printer.print(p.term);
+    if (p.k === 'use') return p.decl ? { prop, k: 'use', key: keyOf(p.decl) } : { prop, k: 'var', name: p.text };
+    if (p.k === 'apply') return { prop, k: 'app', fn: tree(p.fn, printer), arg: tree(p.arg, printer) };
+    return { prop, k: 'lam', param: p.param, body: tree(p.body, printer) };
 }
 
 export interface Problem {
@@ -108,7 +113,7 @@ export function load(files: Record<string, string>, roots: string[]): Loaded {
         file: d.loc.file,
         line: d.loc.line,
         endLine: d.loc.end?.line ?? d.loc.line,
-        proof: d.proof && tree(d.proof),
+        proof: d.proof && tree(d.proof, new Printer()),
     }));
     const search = (query: string, test: (d: Declaration, q: Term) => boolean): string[] => {
         let q: Term;

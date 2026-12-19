@@ -41,6 +41,7 @@
     browse: new Map(), // package name -> its load, for packages outside the tree
     form: null, // { mode: 'new' | 'edit' | 'module' | 'open' | 'package', key? } while a form is open
     lastModule: null, // where the last theorem or module was added
+    readAs: 'layout', // how the panel shows a proposition: laid out, or as a sentence
     shown: [], // the belief sets the graph shows: [{ r, L }]
   };
   const writing = () => state.form && (state.form.mode === 'new' || state.form.mode === 'edit');
@@ -211,6 +212,60 @@
       return esc(prop);
     }
   }
+  const phrase = (prop) => { try { return words(Unilog.syntax(prop)); } catch { return esc(prop); } };
+  const plain = (html) => html.replace(/<[^>]*>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+
+  /**
+   * A proposition laid out, rather than as one sentence: each "for every" opens an indented block, and a chain
+   * of implications is a rule, one line per antecedent, a bar, and the conclusion under it. Antecedents that are
+   * rules themselves are laid out the same way, inside. `names` labels the top antecedents with the names the
+   * proof gives them.
+   */
+  const simple = (e) => e.k === 'atom' || e.k === 'var' || e.k === 'app';
+  function layout(e, names = []) {
+    if (simple(e)) return `<div class="pv-line">${words(e)}</div>`;
+    if (e.k === 'lam') {
+      const ps = [];
+      let b = e;
+      while (b.k === 'lam') { ps.push(b.param); b = b.body; }
+      return `<div class="pv-for"><div class="pv-q"><span class="kw">for every</span> ${ps.map((n) => `<span class="var">${esc(n)}</span>`).join(', ')}</div><div class="pv-in">${layout(b)}</div></div>`;
+    }
+    const prem = [];
+    let c = e;
+    while (c.k === 'imp') { prem.push(c.from); c = c.to; }
+    if (isFalse(c) && prem.length === 1 && simple(prem[0])) return `<div class="pv-line"><span class="kw">not</span> ${words(prem[0])}</div>`;
+    const part = (x) => (simple(x) ? words(x) : layout(x));
+    const row = (x, i) => `<span class="pv-k">${i === 0 ? 'if' : 'and'}</span><div class="pv-b">${part(x)}${names[i] ? `<code class="pv-name" title="Its name in the proof">${esc(names[i])}</code>` : ''}</div>`;
+    const concl = isFalse(c)
+      ? `<span class="pv-k">then</span><div class="pv-b"><span class="pv-false">⊥ false</span> <span class="pv-note">${prem.length === 1 ? 'so it is not true' : `so ${prem.length === 2 ? 'not both' : 'not all of them'} can be true`}</span></div>`
+      : `<span class="pv-k">then</span><div class="pv-b">${part(c)}</div>`;
+    return `<div class="pv-rule">${prem.map(row).join('')}<div class="pv-bar"></div>${concl}</div>`;
+  }
+
+  /**
+   * A proof, step by step, from its conclusion down: each line is what a step proves and what it is by, with the
+   * steps it needs under it. Assumptions open a scope, which ends by proving the implication they make.
+   */
+  function steps(n, root = true) {
+    if (n.k === 'lam') {
+      const lams = [];
+      let b = n;
+      while (b.k === 'lam') { lams.push(b); b = b.body; }
+      const assumed = (l) => {
+        try { let e = Unilog.syntax(l.prop); while (e.k === 'lam') e = e.body; return e.k === 'imp' ? words(e.from) : esc(l.prop); } catch { return esc(l.prop); }
+      };
+      const scope = `<div class="st-scope">${lams.map((l) => `<div class="st-line st-assume"><span class="st-prop"><span class="kw">assume</span> ${assumed(l)}</span><span class="st-by">as <code>${esc(l.param)}</code></span></div>`).join('')}${steps(b, false)}</div>`;
+      return root ? scope : `<div class="st-node"><div class="st-line"><span class="st-prop">${phrase(n.prop)}</span><span class="st-by">by assuming</span></div>${scope}</div>`;
+    }
+    let h = n;
+    const args = [];
+    while (h.k === 'app') { args.unshift(h.arg); h = h.fn; }
+    const by = h.k === 'use' ? `<button type="button" class="st-ref" data-key="${esc(h.key)}" title="${esc(h.key)}">${esc(h.key.slice(h.key.lastIndexOf('.') + 1))}</button>`
+      : h.k === 'var' ? `<code>${esc(h.name)}</code>` : 'a step';
+    return `<div class="st-node"><div class="st-line"><span class="st-prop">${phrase(n.prop)}</span><span class="st-by">by ${by}</span></div>` +
+      (args.length ? `<div class="st-args">${args.map((a) => steps(a, false)).join('')}</div>` : '') + `</div>`;
+  }
+
   function atomsOf(e, out = new Set()) {
     if (e.k === 'atom') out.add(e.name);
     if (e.k === 'app') { atomsOf(e.fn, out); atomsOf(e.arg, out); }
@@ -710,9 +765,10 @@
       `<div class="side-head"><span class="badge ${contra ? 'contra' : browse ? 'browse' : d.kind === 'axiom' ? 'ax' : 'inf'}" style="--c:${colorOf(pkg)}">${browse ? 'Outside the set · ' : ''}${contra ? '⊥ Contradiction' : d.kind === 'axiom' ? 'Axiom' : '∴ Inference'}</span>` +
       `<span class="grow"></span>${mine ? `<button type="button" class="ghost small" data-act="edit">Edit</button>` : ''}` +
       `<button type="button" class="x" data-act="close" aria-label="Close">×</button></div>` +
-      `<h2>${reading(d.prop)}</h2>` +
+      statement(d) +
       (d.desc ? `<p class="desc">${esc(d.desc)}</p>` : '') +
       (contra && !browse ? refuteSection(d, L, rests, targets) : '') +
+      (d.proof ? `<h3>Proof, step by step</h3><div class="steps">${steps(d.proof)}</div>` : '') +
       box('Proposition', written || d.prop, written ? '' : `<p class="note">Not written in the file: Unilog works it out from the proof.</p>`) +
       (d.kind === 'inference' ? box('Proof', proof) : '') +
       `<div class="btn-row">${mine ? `<button type="button" class="primary" data-act="edit">Edit theorem</button>` : ''}` +
@@ -827,6 +883,21 @@
       ? `${S.byKey.get(R.hyps[0]).key}, from ${pkgs[0]}, is false: on its own it proves false (${d.key}, in ${titleOf(src)}).`
       : `These ${R.hyps.length} beliefs can't all be true: together they prove false (${d.key}, in ${titleOf(src)}). They come from ${pkgs.join(', ')}.`;
     openForm('new', { name, parts: { prop: R.prop, proof: R.proof }, prop: R.prop, desc }, tm);
+  }
+
+  /** What a theorem says: laid out (the default), or as one sentence. */
+  function statement(d) {
+    let e;
+    try { e = Unilog.syntax(d.prop); } catch { return `<h2>${esc(d.prop)}</h2>`; }
+    const sentence = reading(d.prop);
+    if (simple(e) || (e.k === 'imp' && isFalse(e.to) && simple(e.from))) return `<h2>${sentence}</h2>`;
+    // The proof's own names for the antecedents, when it starts by assuming them.
+    const names = [];
+    for (let p = d.proof; p?.k === 'lam'; p = p.body) names.push(p.param);
+    const toggle = `<div class="readas" role="group" aria-label="Show the proposition">` +
+      [['layout', 'Laid out'], ['sentence', 'As a sentence']].map(([k, l]) => `<button type="button" data-readas="${k}" class="${state.readAs === k ? 'on' : ''}" aria-pressed="${state.readAs === k}">${l}</button>`).join('') + `</div>`;
+    return toggle + (state.readAs === 'sentence' ? `<h2>${sentence}</h2>`
+      : `<h2 class="vh">${esc(plain(sentence))}</h2><div class="pretty">${layout(e, e.k === 'imp' ? names : [])}</div>`);
   }
 
   // ---------- Writing a theorem: new, or editing one ----------
@@ -1312,7 +1383,7 @@
 
   // ---------- Persistence ----------
 
-  const snapshot = () => ({ locals: [...locals.values()], open: state.open, active: MINE, view: state.view, mode: state.mode });
+  const snapshot = () => ({ locals: [...locals.values()], open: state.open, active: MINE, view: state.view, mode: state.mode, readAs: state.readAs });
   function persist() {
     try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch {}
   }
@@ -1341,6 +1412,7 @@
     const view = saved?.view || data?.view, mode = saved?.mode || data?.mode;
     if (view) state.view = view;
     if (mode) state.mode = mode;
+    if (data?.readAs) state.readAs = data.readAs;
   }
 
   // ---------- Wiring ----------
@@ -1451,6 +1523,7 @@
       return;
     }
     if (t.dataset.act) return act(t);
+    if (t.dataset.readas) { state.readAs = t.dataset.readas; persist(); return renderSide(); }
     if (t.dataset.ws) {
       if (writing() || state.form?.mode === 'module') return;
       state.form = null;
