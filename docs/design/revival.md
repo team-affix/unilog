@@ -65,7 +65,7 @@ Everything below maps onto what Unilog and DPM already have. Only the vocabulary
 |---|---|
 | **Claim** | A declaration in a package: `cid:Module.name`. Global and permanent. |
 | **Position** | A package that states what its author holds: their own axioms, plus inferences that endorse other people's claims (`agree = Kant.Ethics.lying_is_wrong;` endorses an axiom without restating it). |
-| **Basis** of a position | Every axiom that the position's own declarations rest on (`unilog rests-on`, taken over the package). This is exactly what the author is committed to, and no more. Importing a module does not commit you to everything in it, only to what you use. |
+| **Basis** of a position | Every axiom in the package and its transitive dependencies. Depending on a package means believing all of it (see [what you believe](revival-v1.md#what-you-believe)). |
 | **Commitment** | Any proposition proved, by anyone, from axioms all in a position's basis. "Your beliefs commit you to X" is a package proving X with a basis inside yours. |
 | **Refutation** of a position | A checked declaration proving `false` that rests only on axioms in the position's basis. It is permanent and anyone can verify it. |
 | **Clash** between positions | A checked proof of `false` that rests on axioms from two or more positions, but from no single one. They can't all be right. |
