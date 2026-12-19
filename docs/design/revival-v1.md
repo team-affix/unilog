@@ -160,7 +160,7 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
 │  Revival   my-beliefs (Heron7f3a)        [ Search statements…           ]   +   Publish (3)    │
 ├──────────────────────┬─────────────────────────────────────────────┬───────────────────────────┤
 │  SHOW                │  Ethics.Kant  ·  dependency QmKant…         │  lying_is_wrong           │
-│  ● What I believe 12 │  ╭──────────────────────╮                   │  ─────────────────────    │
+│  ● Complete set   12 │  ╭──────────────────────╮                   │  ─────────────────────    │
 │  ○ Conflicts       1 │  │ For every X: if      │                   │  For every X: if lies X,  │
 │  ○ Follows from    2 │  │ lies X, then wrong X │                   │  then wrong X.            │
 │    my beliefs        │  │ ✓ Adopted            │                   │  Ethics.Kant · QmKant…    │
@@ -182,12 +182,21 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
 ```
 
 - **Left: what to show.** Scopes, so that a large belief set stays readable:
-  - **What I believe**: everything in your package and its dependencies, grouped by package and module.
-    This is the default.
+  - **Complete belief set**: everything in the package and its dependencies, grouped by package and module.
+    This is the default. It isn't called "what I believe": a package can just as well be someone else's
+    position, written out to steelman it.
   - **Conflicts** and **Follows from my beliefs** (below).
   - **My package**, each **dependency** and each package you're **browsing**, down to single modules.
-- **Middle: statements as bubbles,** rounded cards in sections, one section per module, headed by its
-  package. A card shows the statement and your stance:
+- **Middle: a live graph of the statements.** Each theorem is a node, and each proof links to what it uses,
+  with an arrow. The graph is force-directed and alive, as in Obsidian: nodes push each other apart, links
+  pull, and each package's theorems gather in a region of their own colour. Drag a node and its neighbours
+  follow; drag the background to pan; scroll to zoom. Axioms are solid dots, inferences are rings marked ∴,
+  and a node grows with how much uses it. Hovering shows the statement in words. Selecting one lights up what
+  it rests on and what uses it, and fades the rest. Theorems outside the current scope that link into it are
+  shown small, so the links have somewhere to go.
+
+  **Cards** shows the same statements as rounded cards in sections, one section per module, headed by its
+  package (as in the sketch above). A card shows the statement and your stance:
 
   | Card | Stance |
   |---|---|
@@ -199,10 +208,19 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
   | Amber mark | Part of a conflict. |
 
   Arguments carry a small "∴ 2 premises" mark. Selecting a card dims everything except what it rests on
-  and what rests on it, so support shows without drawing a tangle of lines.
-- **Right: the selected statement.** The stance buttons, what it rests on and what it supports (each with
-  your stance), any conflict it's in, and **Show source**: the Unilog, with its file and line, and **Open in
-  editor**.
+  and what rests on it.
+- **Right: the selected statement.** The statement in words, its description, the stance buttons, what it
+  rests on and what it supports (each with your stance), any conflict it's in, and its **source**: that one
+  theorem's lines, with its file and line, to copy. **Edit** changes one of your own theorems (below).
+
+**Revival is not an editor of files.** It works one theorem at a time: there is no view of a whole file to
+type into. Anything beyond one theorem (reordering a file, comments between theorems, moving a module) is
+done in a text editor, and Revival picks the change up when the file is saved.
+
+**Descriptions.** The comment lines directly above a theorem, with no blank line between, are its
+description, shown under the statement and in its tooltip. New theorem and Edit write the description back
+as those comment lines. So a description is plain Unilog, readable in any editor, and needs nothing new in the
+language.
 
 **How statements read.** Version 1 has no AI, so cards show the formula itself, made readable mechanically:
 `\X. lies X => wrong X` reads *"For every X: if lies X, then wrong X."* Only the logic is put into words
@@ -211,7 +229,9 @@ card can't say anything the formula doesn't. Readings for symbols ("{1} is a lie
 
 ### New theorem
 
-**+ New theorem** opens a rounded card with three fields:
+**+ New theorem** opens in the right-hand panel, beside the graph, not over it: the graph stays live while you
+write, and clicking a theorem in it puts its name in the proof. That is how a proof gets built, by picking
+what it uses.
 
 ```
 ╭──────────────────────────────────────────────────────────╮
@@ -237,6 +257,16 @@ card can't say anything the formula doesn't. Readings for symbols ("{1} is a lie
   syntax yet.
 - **Proof** is optional. Leave it empty and the theorem is an axiom: a belief held without argument. Fill it
   in and Unilog checks it, and the theorem is an inference.
+- **The proposition can be left to Unilog.** Given a proof, Unilog works out what it proves (`name = proof;`
+  is a valid declaration), so the proposition may be left empty. Revival shows what Unilog works out, in words,
+  with **Fill it in**. And when a proposition is given but the proof proves something else, Revival says what
+  the proof does prove, with **Use that instead**.
+- **Imports in one click.** When the proof uses a theorem from a module that the module being written in
+  doesn't import (Unilog: *"Module Ethics.Core is not imported"*), Revival offers **Import Ethics.Core**,
+  which adds `import Ethics.Core;` after the module's other imports (Unilog wants imports before
+  declarations), once Unilog has checked that the import itself is fine.
+- **Description** is optional: a sentence or two in the author's own words, kept as comment lines above the
+  theorem.
 - **Revival never decides which kind a theorem is.** Unilog does, from whether it has a proof, and Revival
   shows what Unilog reports (as `unilog summary --json` gives each declaration's `kind`). Axioms and inferences
   are drawn differently everywhere: axioms as solid bubbles, inferences as outlined cards marked ∴ with what
@@ -244,12 +274,14 @@ card can't say anything the formula doesn't. Readings for symbols ("{1} is a lie
 - **Symbols** used in the proposition are listed with how widely each is used in what's loaded. A symbol used
   nowhere else is marked **new**, and one that looks like a typo of an existing one gets *"Did you mean
   `harms`?"* Shared symbols are what let beliefs meet, so this matters, and it needs no AI.
-- **Add** writes `name : proposition;` or `name : proposition = proof;` at the end of the module, and the new
-  card appears, selected. Revival checks the result with Unilog before writing anything, so a theorem that
+- **Add** writes `name : proposition;`, `name = proof;` or `name : proposition = proof;` (with the
+  description's comment lines above it) at the end of the module, and the new node appears, selected. Revival checks the result with Unilog before writing anything, so a theorem that
   doesn't check is never written: the card stays open with Unilog's error.
 
-The same card edits one of your theorems (**Edit** on its card), and opens prefilled from **Disagree, and say
-what I believe instead**.
+The same panel edits one of your theorems (**Edit**): its name, proposition, proof and description. Saving
+replaces exactly that theorem's lines, and its description's, after Unilog checks the whole result, so a
+change that would break something that uses the theorem is refused with Unilog's error. **Delete** removes it,
+unless something uses it. The panel also opens prefilled from **Disagree, and say what I believe instead**.
 
 ### Search
 
@@ -301,7 +333,9 @@ forth like this is how someone refines their view without writing anything.
 
 ### Packages
 
-A view of the packages themselves, drawn as a graph you can move around in, not a list:
+A view of the packages themselves, drawn as a live graph you can move around in, not a list. Like the
+theorems graph it is force-directed: drag a package and the rest follow, pan, zoom. Dependencies flow left to
+right from the open package, and pinned packages outside the tree float in a band above it:
 
 ```
                  ON THIS COMPUTER (pinned, not in your tree)
@@ -477,3 +511,8 @@ packages and the real Unilog checker running in the browser.
 2. **Which folders to skip** when collecting beliefs: hidden ones only (recommended), or also what
    `.gitignore` lists.
 3. **Electron or Tauri**, and bundling DPM, Unilog and an IPFS node (open decisions in [the main design](revival.md#open-decisions)).
+4. **Introducing a symbol.** Unilog has no declaration for a new symbol: `harms` exists as soon as a
+   proposition uses it. Revival flags a symbol used nowhere else as new, but a symbol can't carry a
+   description of its own. A Unilog form for introducing a symbol (a name and a description, perhaps its
+   arity) would give Revival something to show for it and catch typos for certain. A change to Unilog, so
+   not decided here.

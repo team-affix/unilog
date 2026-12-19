@@ -1,7 +1,7 @@
 # Revival prototype
 
 A clickable prototype of [Revival version 1](../../docs/design/revival-v1.md), steps 1 and 3: the viewer
-(beliefs as cards, the packages view, search, source with live reload) and New theorem. Stances, conflicts
+(a live graph of theorems, the packages graph, search) and writing theorems one at a time. Stances, conflicts
 and DPM come later.
 
 It runs the real Unilog checker in the browser: `site/unilog.js` is Unilog's own source, bundled. Whether a
@@ -24,15 +24,22 @@ npm run grammar
 node prototypes/revival/build.mjs
 ```
 
-This regenerates `site/unilog.js` and `site/packages.js`. The page itself is `site/index.html`, `site/app.js`
-and `site/style.css`, plain files with no build step.
+This regenerates `site/unilog.js` and `site/packages.js`. The page itself is `site/index.html`, `site/app.js`,
+`site/graph.js` (the force-directed graph, with no library) and `site/style.css`, plain files with no build
+step.
 
 ## Try
 
-- Select a card: what it rests on and what uses it light up.
-- **+ New theorem**: give a name and a proposition, and leave the proof empty for an axiom. Or try
-  `harms answering_the_murderer` with the proof `honesty_matters lie_to_murderer`.
+- Drag theorems around: the graph settles like a physical system. Drag the background to pan, scroll to zoom,
+  double-click to fit everything again. Each package has its own colour and region; arrows point from a proof
+  to what it uses.
+- Click a theorem: what it rests on and what uses it light up, and the panel shows it in words, its
+  description (the comment lines right above it in the file), and its source, which you can copy.
+- **Edit theorem**, on one of your own: change its name, proposition, proof or description. Revival rewrites
+  only that theorem's lines, after Unilog checks the result.
+- **+ New theorem** opens beside the graph, not over it. Click theorems in the graph to put their names in the
+  proof. Try the name `not_permitted`, then click `wrong_excludes_permitted` and `lie_is_wrong`: Revival offers
+  to import `Ethics.Core`, and then offers to fill in the proposition Unilog works out from the proof.
 - Search for `lying`, for the symbol `lies`, or for the pattern `wrong X`.
-- **Source**: edit `Heron7f3a/Beliefs.ul` and press Ctrl+S, as you would in your editor. Break it, and
-  Revival keeps showing the last version that checked.
-- **Packages**: your dependency tree, with pinned packages you don't believe around it.
+- **Cards** shows the same theorems as cards.
+- **Packages**: the dependency graph, with pinned packages outside the tree around it. Drag those too.
