@@ -3,16 +3,33 @@
 {
   const $ = (id) => document.getElementById(id);
   const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-  const KEY = 'revival-prototype-files-v1';
+  const KEY = 'revival-prototype-v2';
+  const OLD_KEY = 'revival-prototype-files-v1';
 
   const sample = window.SAMPLE;
   const byName = new Map(sample.packages.map((p) => [p.name, p]));
-  const MINE = sample.mine.name;
+  const FIRST = sample.mine.name; // the sample's own package
+  // Packages in folders on this computer, which Revival writes to: the person's own. A published package is fixed by
+  // its CID, so it is read only.
+  const locals = new Map();
+  const freshLocals = () => {
+    locals.clear();
+    locals.set(FIRST, { name: FIRST, namespace: sample.mine.namespace, deps: [...sample.mine.deps], files: { ...sample.mine.files } });
+  };
+  freshLocals();
+  const DEFAULT_OPEN = [FIRST, 'kant-vs-mill'];
+  let MINE = FIRST; // the root of the belief set being worked in: one of the open ones
+  const isLocal = (n) => locals.has(n);
+  const filesOf = (n) => (isLocal(n) ? locals.get(n).files : byName.get(n).files);
+  const editable = () => isLocal(MINE);
+  const known = (n) => isLocal(n) || byName.has(n);
   const base = (name) => `/p/${name}`;
   const PALETTE = ['var(--p1)', 'var(--p2)', 'var(--p3)', 'var(--p4)', 'var(--p5)', 'var(--p6)', 'var(--p7)'];
 
   const state = {
-    files: { ...sample.mine.files }, // this package's files: the only thing that can change
+    files: filesOf(FIRST), // the files of the package being worked in (written only if it is local)
+    open: [...DEFAULT_OPEN], // the belief sets open side by side: each a root package
+    loads: new Map(), // root -> its last load that checked
     view: 'beliefs',
     mode: 'graph', // graph | cards
     scope: { kind: 'all' }, // all | module | package | browse
@@ -22,13 +39,19 @@
     pkgSel: MINE,
     loaded: null, // the last load that checked
     browse: new Map(), // package name -> its load, for packages outside the tree
-    form: null, // { mode: 'new' | 'edit', key? } while a theorem is being written
+    form: null, // { mode: 'new' | 'edit' | 'module' | 'open' | 'package', key? } while a form is open
+    lastModule: null, // where the last theorem or module was added
+    shown: [], // the belief sets the graph shows: [{ r, L }]
   };
+  const writing = () => state.form && (state.form.mode === 'new' || state.form.mode === 'edit');
+  // Graph ids: each belief set has its own copy of a theorem, so ids say which set: "root::Module.name".
+  const gid = (k, r = MINE) => `${r}::${k}`;
+  const splitId = (id) => { const i = id.indexOf('::'); return [id.slice(0, i), id.slice(i + 2)]; };
   let draft = null; // the form's result, once it checks
 
   // ---------- Packages and loading ----------
 
-  const depsOf = (n) => (n === MINE ? sample.mine.deps : byName.get(n).deps);
+  const depsOf = (n) => (isLocal(n) ? locals.get(n).deps : byName.get(n).deps);
   /** The packages in a tree: the package and everything it depends on, transitively. */
   function treeOf(root) {
     const seen = [];
@@ -36,31 +59,32 @@
     visit(root);
     return seen;
   }
-  const cidOf = (name) => (name === MINE ? null : byName.get(name).cid);
+  const cidOf = (name) => (isLocal(name) ? null : byName.get(name).cid);
   const pkgOfFile = (file) => file.split('/')[2];
   const pkgOf = (d) => pkgOfFile(d.file);
   const localPath = (file) => file.split('/').slice(3).join('/');
   const relFile = (file) => {
     const name = pkgOfFile(file);
-    return name === MINE ? localPath(file) : `deps/${cidOf(name)}/${localPath(file)}`;
+    return name === MINE ? localPath(file) : isLocal(name) ? `${name}/${localPath(file)}` : `deps/${cidOf(name)}/${localPath(file)}`;
   };
   const moduleOfPath = (f) => f.replace(/\.ul$/, '').split('/').join('.');
   // A package has no name of its own, only its CID, so Revival names it by the modules it holds. (This page's
   // sample data gives each package a short id, like "kant", but only to tie the sample together: it is never shown.)
-  const modulesOf = (name) => Object.keys(name === MINE ? state.files : byName.get(name).files).map(moduleOfPath).sort();
+  const modulesOf = (name) => Object.keys(filesOf(name)).map(moduleOfPath).sort();
   const titleOf = (name) => {
-    if (name === MINE) return MINE;
+    if (isLocal(name)) return name;
     const ms = modulesOf(name);
     return ms.length > 2 ? `${ms[0]} + ${ms.length - 1} more` : ms.join(', ');
   };
-  const shortCid = (name) => (name === MINE ? 'not published' : `${cidOf(name).slice(0, 12)}…`);
-  const colorOf = (name) => (name === MINE ? 'var(--fire)' : PALETTE[sample.packages.findIndex((p) => p.name === name) % PALETTE.length]);
+  const shortCid = (name) => (isLocal(name) ? 'not published' : `${cidOf(name).slice(0, 12)}…`);
+  const colorOf = (name) => name === FIRST ? 'var(--fire)'
+    : PALETTE[(isLocal(name) ? sample.packages.length + [...locals.keys()].indexOf(name) : sample.packages.findIndex((p) => p.name === name)) % PALETTE.length];
 
   /** Loads a tree with Unilog: every module in every package of it is held, not only what is imported. */
   function loadTree(root, mine = state.files) {
     const names = treeOf(root);
     const files = {};
-    for (const n of names) for (const [f, t] of Object.entries(n === MINE ? mine : byName.get(n).files)) files[`${base(n)}/${f}`] = t;
+    for (const n of names) for (const [f, t] of Object.entries(n === MINE ? mine : filesOf(n))) files[`${base(n)}/${f}`] = t;
     const L = Unilog.load(files, names.map(base));
     L.files = files;
     L.names = names;
@@ -100,6 +124,7 @@
       return false; // keep showing the last state that checked
     }
     state.loaded = L;
+    state.loads.set(MINE, L);
     if (L.problems.length) showBanner(L.problems[0]);
     else $('banner').hidden = true;
     return true;
@@ -117,6 +142,31 @@
     return state.browse.get(name);
   }
   const currentLoad = () => (state.scope.kind === 'browse' ? browseLoad(state.scope.name) : state.loaded);
+  /** An open belief set's load: the one being worked in is reloaded on every edit; the others load once. */
+  function loadOf(r) {
+    if (!state.loads.has(r)) state.loads.set(r, loadTree(r));
+    return state.loads.get(r);
+  }
+
+  /** Works in another belief set: opens it beside the others if it isn't open yet. */
+  function activate(r) {
+    if (!state.open.includes(r)) state.open.push(r);
+    if (r === MINE) return;
+    MINE = r;
+    state.files = filesOf(r);
+    state.loaded = loadOf(r);
+    $('banner').hidden = true;
+    state.sel = null;
+    state.modSel = null;
+    state.pkgSel = r;
+    if (state.scope.kind !== 'all') state.scope = { kind: 'all' };
+    persist();
+  }
+
+  function renderTop() {
+    const l = locals.get(MINE);
+    $('pkg').innerHTML = `<b>${esc(titleOf(MINE))}</b><span>${l ? `${esc(l.namespace)} · not published` : `${esc(shortCid(MINE))} · read only`}</span>`;
+  }
 
   // ---------- Propositions in words ----------
 
@@ -183,10 +233,14 @@
     const deps = L.names.filter((n) => n !== MINE);
     const outside = sample.packages.map((p) => p.name).filter((n) => !L.names.includes(n));
     $('scopes').innerHTML =
+      `<h3>Open belief sets</h3>` +
+      state.open.map((r) => `<button type="button" data-ws="${esc(r)}" class="ws${r === MINE ? ' cur' : ''}"${r === MINE ? ' aria-current="true"' : ''}>${dot(r)}${esc(titleOf(r))} <span>${isLocal(r) ? 'yours' : 'read only'}</span></button>`).join('') +
+      `<button type="button" class="add" data-act="open-ws">+ Open or create</button>` +
+      `<h3>In ${esc(titleOf(MINE))}</h3>` +
       `<button type="button" data-scope="all" class="${on('all')}">Complete belief set <span>${L.decls.length}</span></button>` +
-      `<h3>This package</h3>` +
+      `<h3>This package${editable() ? '' : ' · read only'}</h3>` +
       mineMods.map((m) => `<button type="button" data-scope="module" data-name="${esc(m)}" class="${on('module', m)}">${dot(MINE)}${esc(m)} <span>${count((d) => d.module === m)}</span></button>`).join('') +
-      `<button type="button" class="add" data-act="new-module">+ New module</button>` +
+      (editable() ? `<button type="button" class="add" data-act="new-module">+ New module</button>` : '') +
       `<h3>Dependencies</h3>` +
       deps.map((n) => `<button type="button" data-scope="package" data-name="${esc(n)}" class="${on('package', n)}" title="${esc(cidOf(n))}">${dot(n)}${esc(titleOf(n))} <span>${count((d) => pkgOf(d) === n)}</span></button>`).join('') +
       `<h3>Pinned, outside the set</h3>` +
@@ -195,12 +249,14 @@
 
   function scopeTitle() {
     const s = state.scope;
-    if (s.kind === 'all') return ['Complete belief set', `Everything ${MINE} holds: its own theorems, and everything in the packages it depends on.`];
+    if (s.kind === 'all' && state.open.length > 1)
+      return ['Open belief sets', `${state.open.length} belief sets side by side, each in a dashed box: a package and everything it depends on. You are working in ${titleOf(MINE)}: click another box's name, or a theorem in it, to work there.`];
+    if (s.kind === 'all') return ['Complete belief set', `Everything ${titleOf(MINE)} holds: its own theorems, and everything in the packages it depends on.`];
     if (s.kind === 'module') {
       const pkgs = [...new Set(state.loaded.decls.filter((d) => underModule(d, s.name)).map(pkgOf))];
       const mods = new Set(state.loaded.decls.filter((d) => underModule(d, s.name)).map((d) => d.module));
       const what = mods.size === 1 && mods.has(s.name) ? 'A module' : `${mods.size} modules under this name`;
-      return [s.name, pkgs.length === 1 && pkgs[0] === MINE ? `${what} of ${MINE}.` : `${what}, from ${pkgs.length === 1 ? 'one package' : `${pkgs.length} packages`}.`];
+      return [s.name, pkgs.length === 1 && pkgs[0] === MINE ? `${what} of ${titleOf(MINE)}.` : `${what}, from ${pkgs.length === 1 ? 'one package' : `${pkgs.length} packages`}.`];
     }
     if (s.kind === 'package') return [titleOf(s.name), `A dependency, so all of it is in the set: deps/${cidOf(s.name)}`];
     return [titleOf(s.name), `Pinned on this computer (${cidOf(s.name)}) but not a dependency: nothing here is in the set.`];
@@ -235,16 +291,25 @@
   const tgraph = new ForceGraph($('stage'), {
     linkDistance: 34, charge: 320, anchor: 0.2, collide: 16, labelRoom: 30,
     renderNode(g, n, make) {
+      if (n.empty) {
+        make('circle', { class: 'body', r: n.r }, g);
+        make('text', { class: 'plus', y: 4.5 }, g).textContent = '+';
+        make('text', { class: 'label', y: n.r + 14 }, g).textContent = 'no theorems yet';
+        return;
+      }
       const d = n.d;
-      if (d.kind === 'axiom') make('circle', { class: 'body', r: n.r }, g);
+      if (d.prop === 'false') {
+        make('circle', { class: 'body', r: n.r }, g);
+        make('text', { class: 'falsum', y: 5 }, g).textContent = '⊥';
+      } else if (d.kind === 'axiom') make('circle', { class: 'body', r: n.r }, g);
       else {
         make('circle', { class: 'body', r: n.r - 1.5 }, g);
         make('text', { class: 'therefore', y: 4.5 }, g).textContent = '∴';
       }
       make('text', { class: 'label', y: n.r + 14 }, g).textContent = d.name;
     },
-    onClick: (id) => (id ? pick(id) : state.form ? null : select(null)),
-    onGroupClick: (id) => { if (!state.form) selectModule(id); },
+    onClick: graphClick,
+    onGroupClick: groupClick,
     onHover: tip,
   });
 
@@ -255,8 +320,9 @@
    * Ethics circle. A name part with a single module under it, and no theorems of its own, is folded into that
    * module (Logic.Prelude is one circle). Returns the regions, and where each module's theorems gather.
    */
-  function moduleRegions(decls, browse) {
+  function moduleRegions(decls, browse, owner = MINE, prefix = '', boxed = false, empties = []) {
     const pkgOfModule = new Map(decls.map((d) => [d.module, pkgOf(d)]));
+    for (const m of empties) pkgOfModule.set(m, owner);
     const root = { path: '', kids: new Map(), mod: false };
     for (const m of pkgOfModule.keys()) {
       let t = root;
@@ -285,9 +351,10 @@
     const visit = (t, parent, x, y) => {
       const pkgs = new Set(modsUnder(t).map((m) => pkgOfModule.get(m)));
       const one = pkgs.size === 1 ? [...pkgs][0] : null;
-      const mine = one === MINE && !browse;
+      const mine = one === owner && !browse;
       groups.push({
-        id: t.path, parent: parent?.path, label: (parent ? t.path.slice(parent.path.length + 1) : t.path) + (mine && !parent ? ' · this package' : ''),
+        id: prefix + t.path, parent: parent ? prefix + parent.path : boxed ? `${prefix}#box` : undefined,
+        label: (parent ? t.path.slice(parent.path.length + 1) : t.path) + (mine && !parent && !boxed ? ' · this package' : ''),
         style: `--c:${one ? colorOf(one) : 'var(--soft)'}`, cls: `${t.mod ? 'module' : 'ns'}${mine ? ' mine' : ''}`,
       });
       anchors.set(t.path, { x, y, s: 1 });
@@ -299,66 +366,146 @@
       });
     };
     // This package's modules in the middle, the rest around them.
-    const isMine = (t) => !browse && modsUnder(t).every((m) => pkgOfModule.get(m) === MINE);
+    const isMine = (t) => !browse && modsUnder(t).every((m) => pkgOfModule.get(m) === owner);
     const centre = top.find(isMine) || (top.length === 1 ? top[0] : null);
     const ring = top.filter((t) => t !== centre);
     if (centre) visit(centre, null, 0, 0);
     const R = ring.length ? Math.max(200 + 40 * ring.length, (centre ? size(centre) : 0) + Math.max(...ring.map(size)) + 40) : 0;
+    let halfW = centre ? size(centre) : 0, halfH = halfW;
     ring.forEach((t, i) => {
       const a = (i / ring.length) * 2 * Math.PI - Math.PI / 2 + (centre ? 0.5 : 0);
-      visit(t, null, R * Math.cos(a) * 1.3, R * Math.sin(a));
+      const x = R * Math.cos(a) * 1.3, y = R * Math.sin(a);
+      visit(t, null, x, y);
+      halfW = Math.max(halfW, Math.abs(x) + size(t));
+      halfH = Math.max(halfH, Math.abs(y) + size(t));
     });
-    return { groups, anchors };
+    return { groups, anchors, halfW, halfH };
   }
 
+  /**
+   * The graph. In the complete view every open belief set is drawn, each in a dashed box, side by side: a theorem
+   * two sets both hold is drawn in each. Narrower views show only the set being worked in.
+   */
   function renderGraph(fit = false) {
-    const L = currentLoad();
     const browse = state.scope.kind === 'browse';
-    const core = L.decls.filter(inScope);
-    const ids = new Set(core.map((d) => d.key));
-    // Theorems outside the scope that link to it come along, small, so the links have somewhere to go.
-    const ghosts = new Set();
-    for (const d of core) for (const k of [...d.uses, ...(L.usedBy.get(d.key) || [])]) if (!ids.has(k)) ghosts.add(k);
-    const all = [...core, ...[...ghosts].map((k) => L.byKey.get(k)).filter(Boolean)];
-    const { groups, anchors } = moduleRegions(all, browse);
-    const nodes = all.map((d) => {
-      const ghost = ghosts.has(d.key);
-      const p = pkgOf(d);
-      return {
-        id: d.key, d, group: d.module, r: ghost ? 7 : radius(d, L), anchor: anchors.get(d.module), labelWidth: d.name.length * 7,
-        cls: `t ${d.kind === 'axiom' ? 'ax' : 'inf'}${p === MINE && !browse ? ' mine' : ''}${ghost ? ' ghost' : ''}${browse ? ' outside' : ''}`,
-        style: `--c:${colorOf(p)}`,
-        aria: `${d.kind === 'axiom' ? 'Axiom' : 'Inference'} ${d.name}: ${d.prop}`,
-      };
-    });
-    const links = [];
-    // Links across modules pull gently, so each module's theorems stay together in their region.
-    const moduleOf = new Map(all.map((d) => [d.key, d.module]));
-    for (const n of nodes) for (const u of n.d.uses) links.push({ source: n.id, target: u, strength: moduleOf.get(u) === n.d.module ? undefined : 0.03 });
+    const boxed = state.scope.kind === 'all';
+    const roots = boxed ? state.open : [MINE];
+    const nodes = [], links = [], groups = [], placed = [];
+    state.shown = [];
+    for (const r of roots) {
+      const L = r === MINE ? currentLoad() : loadOf(r);
+      const pre = `${r}::`;
+      const core = L.decls.filter(r === MINE ? inScope : () => true);
+      const ids = new Set(core.map((d) => d.key));
+      // Theorems outside the scope that link to it come along, small, so the links have somewhere to go.
+      const ghosts = new Set();
+      for (const d of core) for (const k of [...d.uses, ...(L.usedBy.get(d.key) || [])]) if (!ids.has(k)) ghosts.add(k);
+      const all = [...core, ...[...ghosts].map((k) => L.byKey.get(k)).filter(Boolean)];
+      // Modules with no theorems yet still get a circle, with a placeholder in it.
+      const s = state.scope;
+      const empties = browse ? [] : modulesOf(r).filter((m) => !L.decls.some((d) => d.module === m) &&
+        (s.kind === 'all' || (s.kind === 'module' && (m === s.name || m.startsWith(`${s.name}.`)))));
+      const reg = moduleRegions(all, browse, r, pre, boxed, empties);
+      const box = boxed && { id: `${pre}#box`, box: true, label: `${titleOf(r)} · ${isLocal(r) ? 'yours' : 'read only'}`, style: `--c:${colorOf(r)}`, cls: `ws${r === MINE ? ' cur' : ''}` };
+      if (box) groups.push(box);
+      groups.push(...reg.groups);
+      placed.push({ r, L, all, ghosts, empties, reg, box });
+      state.shown.push({ r, L });
+    }
+    // Belief sets side by side, left to right, in the order they were opened.
+    const gap = 180;
+    let x = -(placed.reduce((a, p) => a + 2 * p.reg.halfW, 0) + gap * (placed.length - 1)) / 2;
+    for (const { r, L, all, ghosts, empties, reg, box } of placed) {
+      const off = x + reg.halfW;
+      x += 2 * reg.halfW + gap;
+      // A box's own anchors are relative to it (lx): the graph moves boxes so that they sit side by side.
+      if (box) box.off = off;
+      const anchor = (m) => { const a = reg.anchors.get(m); return { x: a.x + off, y: a.y, s: 1, lx: box ? a.x : undefined }; };
+      for (const d of all) {
+        const ghost = ghosts.has(d.key);
+        const p = pkgOf(d);
+        nodes.push({
+          id: gid(d.key, r), d, ws: r, key: d.key, group: `${r}::${d.module}`, r: ghost ? 7 : radius(d, L), anchor: anchor(d.module), labelWidth: d.name.length * 7,
+          cls: `t ${d.kind === 'axiom' ? 'ax' : 'inf'}${d.prop === 'false' ? ' contra' : ''}${p === r && !browse ? ' mine' : ''}${ghost ? ' ghost' : ''}${browse ? ' outside' : ''}`,
+          style: `--c:${colorOf(p)}`,
+          aria: `${d.prop === 'false' ? 'Contradiction' : d.kind === 'axiom' ? 'Axiom' : 'Inference'} ${d.name}: ${d.prop}${boxed && state.open.length > 1 ? `, in ${titleOf(r)}` : ''}`,
+        });
+      }
+      for (const m of empties) {
+        nodes.push({ id: gid(`+${m}`, r), empty: true, ws: r, module: m, group: `${r}::${m}`, r: 10, anchor: anchor(m), labelWidth: 100,
+          cls: 'empty', style: `--c:${colorOf(r)}`, aria: `${m}: a module with no theorems yet` });
+      }
+      // Links across modules pull gently, so each module's theorems stay together in their region.
+      const moduleOf = new Map(all.map((d) => [d.key, d.module]));
+      for (const d of all) for (const u of d.uses) links.push({ source: gid(d.key, r), target: gid(u, r), strength: moduleOf.get(u) === d.module ? undefined : 0.03 });
+    }
     tgraph.setData(nodes, links, groups, { fit });
     highlightGraph();
   }
 
+  /** A click in the graph. A theorem in another box moves the work there, unless a theorem is being written. */
+  function graphClick(id) {
+    if (!id) return state.form ? null : select(null);
+    const [r, key] = splitId(id);
+    if (key.startsWith('+')) {
+      if (state.form) return;
+      activate(r);
+      render();
+      return selectModule(key.slice(1));
+    }
+    if (r === MINE) return pick(key);
+    if (writing()) {
+      // A theorem shown in another set can go in the proof only if this set holds it too.
+      if (state.loaded.byKey.has(key)) return pick(key);
+      $('f-status').className = 'status bad';
+      $('f-status').textContent = `${key} isn't in ${titleOf(MINE)}'s belief set, so a proof there can't use it. Open it and use "Edit a copy" to write your own version.`;
+      return;
+    }
+    if (state.form) return;
+    activate(r);
+    render();
+    select(key);
+  }
+
+  function groupClick(id) {
+    if (state.form) return;
+    const [r, path] = splitId(id);
+    if (path === '#box') {
+      activate(r);
+      state.sel = null;
+      state.modSel = null;
+      return render();
+    }
+    if (r !== MINE) { activate(r); render(); }
+    selectModule(path);
+  }
+
   function highlightGraph() {
     const L = currentLoad();
-    const off = new Set(L.decls.filter((d) => state.kindFilter !== 'all' && d.kind !== state.kindFilter).map((d) => d.key));
-    tgraph.markGroup(state.sel ? null : state.modSel);
+    const off = new Set();
+    if (state.kindFilter !== 'all') for (const { r, L: l } of state.shown) for (const d of l.decls) if (d.kind !== state.kindFilter) off.add(gid(d.key, r));
+    tgraph.markGroup(state.sel || !state.modSel ? null : gid(state.modSel));
     if (!state.sel && state.modSel) {
       // A module is selected: its theorems stay lit, and so does what they link to.
-      const lit = new Set(L.decls.filter((d) => underModule(d, state.modSel)).map((d) => d.key));
+      const lit = new Set(L.decls.filter((d) => underModule(d, state.modSel)).map((d) => gid(d.key)));
       return tgraph.highlight('', lit, off);
     }
-    tgraph.highlight(state.sel, new Set(related(L).keys()), off);
+    const rel = new Set([...related(L).keys()].map((k) => gid(k)));
+    // The same theorem in the other open sets lights up too: they hold it as well.
+    if (state.sel) for (const { r, L: l } of state.shown) if (r !== MINE && l.byKey.has(state.sel)) rel.add(gid(state.sel, r));
+    tgraph.highlight(state.sel ? gid(state.sel) : null, rel, off);
   }
 
   function tip(n, e) {
     const t = $('tip');
     if (!n) { t.hidden = true; return; }
-    if (n.pkg) t.innerHTML = `<b>${esc(modulesOf(n.id).join(', '))}</b><small>${n.count} theorems · ${esc(n.status)} · ${esc(n.id === MINE ? 'not published' : cidOf(n.id))}</small>`;
+    if (n.pkg) t.innerHTML = `<b>${esc(modulesOf(n.id).join(', '))}</b><small>${n.count} theorems · ${esc(n.status)} · ${esc(isLocal(n.id) ? 'not published' : cidOf(n.id))}</small>`;
+    else if (n.empty) t.innerHTML = `<b>${esc(n.module)}</b><small>A module of ${esc(titleOf(n.ws))} with no theorems yet. Click to see it.</small>`;
     else {
       const d = n.d;
-      t.innerHTML = `<b>${reading(d.prop)}</b>${d.desc ? `<p>${esc(d.desc)}</p>` : ''}<small>${d.kind === 'axiom' ? 'Axiom' : '∴ Inference'} · ${esc(d.key)}</small>` +
-        (state.form && state.form.mode !== 'module' ? `<em>Click to use it in the proof</em>` : '');
+      const usable = n.ws === MINE || state.loaded.byKey.has(n.key);
+      t.innerHTML = `<b>${reading(d.prop)}</b>${d.desc ? `<p>${esc(d.desc)}</p>` : ''}<small>${d.prop === 'false' ? 'Contradiction' : d.kind === 'axiom' ? 'Axiom' : '∴ Inference'} · ${esc(d.key)}${state.open.length > 1 ? ` · in ${esc(titleOf(n.ws))}` : ''}</small>` +
+        (writing() ? (usable ? `<em>Click to use it in the proof</em>` : `<em>Not in ${esc(titleOf(MINE))}'s belief set</em>`) : '');
     }
     t.hidden = false;
     let x = e.clientX, y = e.clientY;
@@ -422,7 +569,7 @@
     const isModule = own.length > 0 || (mods.length === 1 && mods[0] === m) || !!mineFile;
     const pkgs = decls.length ? [...new Set(decls.map(pkgOf))] : [MINE];
     const ax = decls.filter((d) => d.kind === 'axiom').length;
-    const pkgLine = (p) => `${dot(p)}${p === MINE ? `${esc(MINE)} (this package)` : `<code>${esc(shortCid(p))}</code>`}`;
+    const pkgLine = (p) => `${dot(p)}${p === MINE ? `${esc(titleOf(MINE))} (this package)` : isLocal(p) ? esc(p) : `<code>${esc(shortCid(p))}</code>`}`;
     const link = (d) => `<li><button type="button" data-key="${esc(d.key)}">${dot(pkgOf(d))}<span>${reading(d.prop)}<small>${esc(d.name)}${d.kind === 'axiom' ? '' : ' · ∴'}</small></span></button></li>`;
     let body = '';
     if (isModule) {
@@ -450,7 +597,7 @@
         `<dl class="facts"><dt>Modules</dt><dd><div class="chips">${mods.map((x) => `<button type="button" class="chip" data-module="${esc(x)}">${esc(x.slice(m.length + 1))}</button>`).join('')}</div></dd>` +
         `<dt>Packages</dt><dd>${pkgs.map(pkgLine).join('<br>')}</dd><dt>Axioms</dt><dd>${ax}</dd><dt>Inferences</dt><dd>${decls.length - ax}</dd></dl>`;
     }
-    const mineModule = isModule && pkgs.length === 1 && pkgs[0] === MINE && state.scope.kind !== 'browse';
+    const mineModule = isModule && pkgs.length === 1 && pkgs[0] === MINE && state.scope.kind !== 'browse' && editable();
     $('side').innerHTML =
       `<div class="side-head"><span class="badge mod">${isModule ? 'Module' : 'Modules'}</span><span class="grow"></span>` +
       `<button type="button" class="x" data-act="close" aria-label="Close">×</button></div>` +
@@ -466,9 +613,9 @@
   function openModuleForm() {
     state.form = { mode: 'module' };
     if (state.view !== 'beliefs') setView('beliefs');
-    const ns = sample.mine.namespace;
+    const ns = locals.get(MINE).namespace;
     $('side').innerHTML = `<form id="form" autocomplete="off" spellcheck="false">
-      <div class="side-head"><h2>New module</h2><button type="button" class="x" data-act="cancel" aria-label="Close">×</button></div>
+      <div class="side-head"><h2>New module in ${esc(MINE)}</h2><button type="button" class="x" data-act="cancel" aria-label="Close">×</button></div>
       <p class="tipline">A module is one Unilog file in this package. Theorems go in modules, and a module can import others.</p>
       <label for="m-name">Name</label>
       <input id="m-name" value="${esc(ns)}.">
@@ -491,7 +638,7 @@
   let moduleDraft = null;
   function checkModuleForm() {
     const name = $('m-name').value.trim();
-    const ns = sample.mine.namespace;
+    const ns = locals.get(MINE).namespace;
     const st = $('m-status');
     const set = (cls, text) => { st.className = `status ${cls}`; st.textContent = text; };
     moduleDraft = null;
@@ -524,6 +671,7 @@
     document.body.classList.remove('composing');
     state.sel = null;
     state.modSel = name;
+    state.lastModule = name;
     render();
   }
 
@@ -535,19 +683,13 @@
     if (!state.sel && state.modSel) return renderModuleSide(state.modSel);
     const L = currentLoad();
     const d = state.sel && L.byKey.get(state.sel);
-    if (!d) {
-      const all = state.loaded.decls;
-      const ax = all.filter((x) => x.kind === 'axiom').length;
-      $('side').innerHTML = `<h2>${all.length} theorems in the set</h2>
-        <dl class="facts"><dt>Axioms</dt><dd>${ax}: stated without proof</dd><dt>Inferences</dt><dd>${all.length - ax}: proved from others</dd></dl>
-        <div class="legend"><span><svg viewBox="-10 -10 20 20"><circle r="8" class="lg-ax"/></svg>Axiom</span><span><svg viewBox="-10 -10 20 20"><circle r="7" class="lg-inf"/><text y="3.5">∴</text></svg>Inference</span><span><i class="dot" style="--c:var(--fire)"></i>${esc(MINE)}</span></div>
-        <p class="note">Click a theorem to see what it rests on, what uses it, and its source. A theorem in this package can be edited there. Unilog decides which kind each one is: a theorem with no proof is an axiom.</p>
-        <div class="btn-row"><button class="primary" type="button" data-act="new">+ New theorem</button></div>`;
-      return;
-    }
+    if (!d) return renderSetSide();
     const browse = state.scope.kind === 'browse';
     const pkg = pkgOf(d);
-    const mine = pkg === MINE && !browse;
+    const mine = pkg === MINE && !browse && editable();
+    const contra = d.prop === 'false';
+    // Where a copy, or a refutation, can go: the person's own packages that are open.
+    const targets = state.open.filter(isLocal);
     const link = (k) => {
       const x = L.byKey.get(k);
       return `<li><button type="button" data-key="${esc(k)}">${x ? dot(pkgOf(x)) : ''}<span>${x ? reading(x.prop) : esc(k)}<small>${esc(k)}</small></span></button></li>`;
@@ -559,31 +701,157 @@
     const proof = d.parts ? d.parts.proof : d.kind === 'inference' ? d.src : '';
     const box = (label, code, note = '') => `<h3>${label}</h3><div class="formal"><code>${esc(code)}</code><button type="button" data-copy="${esc(code)}">Copy</button></div>${note}`;
     $('side').innerHTML =
-      `<div class="side-head"><span class="badge ${browse ? 'browse' : d.kind === 'axiom' ? 'ax' : 'inf'}" style="--c:${colorOf(pkg)}">${browse ? 'Outside the set · ' : ''}${d.kind === 'axiom' ? 'Axiom' : '∴ Inference'}</span>` +
+      `<div class="side-head"><span class="badge ${contra ? 'contra' : browse ? 'browse' : d.kind === 'axiom' ? 'ax' : 'inf'}" style="--c:${colorOf(pkg)}">${browse ? 'Outside the set · ' : ''}${contra ? '⊥ Contradiction' : d.kind === 'axiom' ? 'Axiom' : '∴ Inference'}</span>` +
       `<span class="grow"></span>${mine ? `<button type="button" class="ghost small" data-act="edit">Edit</button>` : ''}` +
       `<button type="button" class="x" data-act="close" aria-label="Close">×</button></div>` +
       `<h2>${reading(d.prop)}</h2>` +
       (d.desc ? `<p class="desc">${esc(d.desc)}</p>` : '') +
+      (contra && !browse ? refuteSection(d, L, rests, targets) : '') +
       box('Proposition', written || d.prop, written ? '' : `<p class="note">Not written in the file: Unilog works it out from the proof.</p>`) +
       (d.kind === 'inference' ? box('Proof', proof) : '') +
       `<div class="btn-row">${mine ? `<button type="button" class="primary" data-act="edit">Edit theorem</button>` : ''}` +
       `<button type="button" class="ghost" data-copy="${esc(source)}">Copy source</button>` +
-      (mine ? '' : `<button type="button" class="ghost" data-act="copy-in">Edit a copy in ${esc(MINE)}</button>`) + `</div>` +
-      (mine ? '' : `<p class="note">${browse ? 'It is in a package outside the set.' : 'It is in a dependency: a published package, fixed by its CID, so it can\'t be changed.'} <b>Edit a copy</b> starts a new theorem in ${esc(MINE)} from it.</p>`) +
+      (mine ? '' : targets.map((t) => `<button type="button" class="ghost" data-act="copy-in" data-ws="${esc(t)}">Edit a copy in ${esc(t)}</button>`).join('')) + `</div>` +
+      (mine ? '' : `<p class="note">${browse ? 'It is in a package outside the set.' : isLocal(pkg) ? '' : 'It is in a published package, fixed by its CID, so it can\'t be changed.'}${targets.length ? ` <b>Edit a copy</b> starts a new theorem from it in a package of yours.` : ''}</p>`) +
       `<h3>About</h3>` +
       `<dl class="facts"><dt>Name</dt><dd><code>${esc(d.name)}</code></dd><dt>Module</dt><dd>${esc(d.module)}</dd>` +
-      `<dt>Package</dt><dd>${dot(pkg)}${pkg === MINE ? `${esc(MINE)}${mine ? ' (this package)' : ''}` : `<code>${esc(shortCid(pkg))}</code>`}</dd><dt>File</dt><dd><code>${esc(relFile(d.file))}:${d.line}</code></dd></dl>` +
+      `<dt>Package</dt><dd>${dot(pkg)}${isLocal(pkg) ? `${esc(pkg)}${mine ? ' (this package)' : ''}` : `<code>${esc(shortCid(pkg))}</code>`}</dd><dt>File</dt><dd><code>${esc(relFile(d.file))}:${d.line}</code></dd></dl>` +
       (d.kind === 'axiom' ? `<p class="note">Stated without proof.${browse ? '' : ' It is in the set because its package is.'}</p>` :
         `<h3>Rests on ${rests.length} axiom${rests.length === 1 ? '' : 's'}</h3><ul class="links">${rests.map(link).join('')}</ul>`) +
       `<h3>Used by ${usedBy.length}</h3>` + (usedBy.length ? `<ul class="links">${usedBy.map(link).join('')}</ul>` : `<p class="note">Nothing uses it yet.</p>`) +
       '';
   }
 
+  /** The belief set being worked in, when nothing in it is selected. */
+  function renderSetSide() {
+    const r = MINE, L = state.loaded, all = L.decls;
+    const ax = all.filter((x) => x.kind === 'axiom').length;
+    const own = all.filter((d) => pkgOf(d) === r).length;
+    const contras = all.filter((d) => d.prop === 'false');
+    const l = locals.get(r);
+    const link = (d) => `<li><button type="button" data-key="${esc(d.key)}">${dot(pkgOf(d))}<span>${esc(d.name)}<small>${esc(d.key)} · rests on ${d.restsOn.length} axiom${d.restsOn.length === 1 ? '' : 's'}</small></span></button></li>`;
+    $('side').innerHTML =
+      `<div class="side-head"><span class="badge root" style="--c:${colorOf(r)}">Belief set</span><span class="grow"></span></div>` +
+      `<h2>${esc(titleOf(r))}</h2>` +
+      `<p class="note">${l ? 'Your package: a folder on this computer, which Revival writes to. Not published yet.' : 'A published package, pinned on this computer. Read only: it is fixed by its CID.'} Everything in it, and in every package it depends on, is in the set.</p>` +
+      `<dl class="facts">${l ? `<dt>Namespace</dt><dd>${esc(l.namespace)}</dd>` : `<dt>CID</dt><dd><code>${esc(cidOf(r))}</code></dd>`}` +
+      `<dt>Theorems</dt><dd>${all.length}: ${own} in this package, ${all.length - own} from its dependencies</dd>` +
+      `<dt>Axioms</dt><dd>${ax}: stated without proof</dd><dt>Inferences</dt><dd>${all.length - ax}: proved from others</dd>` +
+      `<dt>Depends on</dt><dd>${depsOf(r).map((m) => esc(titleOf(m))).join('; ') || 'nothing'}</dd></dl>` +
+      `<div class="legend"><span><svg viewBox="-10 -10 20 20"><circle r="8" class="lg-ax"/></svg>Axiom</span><span><svg viewBox="-10 -10 20 20"><circle r="7" class="lg-inf"/><text y="3.5">∴</text></svg>Inference</span><span><svg viewBox="-10 -10 20 20"><circle r="8" class="lg-contra"/><text y="3.5">⊥</text></svg>Contradiction</span></div>` +
+      (contras.length
+        ? `<h3>${contras.length === 1 ? 'A contradiction' : `${contras.length} contradictions`}</h3><p class="note">This set proves <b>false</b>: the beliefs ${contras.length === 1 ? 'it rests' : 'they rest'} on can't all be true together. Click one to see which, and to keep a refutation in a package of yours.</p><ul class="links">${contras.map(link).join('')}</ul>`
+        : `<p class="note">No theorem in it proves <b>false</b>.</p>`) +
+      `<div class="btn-row">${l ? `<button class="primary" type="button" data-act="new">+ New theorem</button>` : `<button class="primary" type="button" data-act="new-pkg" data-dep="${esc(r)}">Critique it in a new package</button>`}` +
+      (state.open.length > 1 ? `<button class="ghost" type="button" data-act="close-ws" data-ws="${esc(r)}">Close this belief set</button>` : '') + `</div>` +
+      `<p class="note">Click a theorem to see what it rests on, what uses it, and its source.${l ? ' A theorem in this package can be edited there.' : ''} Unilog decides which kind each one is: a theorem with no proof is an axiom.</p>`;
+  }
+
+  /** On a contradiction: what keeping a refutation of it in each of the person's open packages would say. */
+  function refuteSection(d, S, rests, targets) {
+    const intro = `<p class="note contra-note">This set proves <b>false</b>, so the ${rests.length} axiom${rests.length === 1 ? '' : 's'} it rests on can't all be true together. ` +
+      `A package of yours can keep that as a theorem of its own: the beliefs it doesn't hold become the premises, and it proves that they lead to false. It needs no dependency on this package.</p>`;
+    const others = targets.filter((t) => t !== MINE);
+    if (!others.length) return intro + `<p class="note">Open one of your own packages beside this one to keep a refutation there.</p>`;
+    return intro + others.map((t) => {
+      const R = refutation(d, S, loadOf(t));
+      if (!R.hyps.length) return `<p class="note"><b>${esc(t)}</b> holds every belief this rests on, so ${esc(t)} proves false too.</p>`;
+      return `<div class="refute"><span>Kept in ${esc(t)}, it would say:</span><b>${reading(R.prop)}</b>` +
+        `<button type="button" class="primary small" data-act="refute" data-ws="${esc(t)}">Keep the refutation in ${esc(t)}</button></div>`;
+    }).join('');
+  }
+
+  /**
+   * A contradiction found in belief set S, as a theorem for belief set T: the axioms it rests on that T doesn't hold
+   * become premises (assumptions), and so do the inferences T doesn't hold, written out in full down to those axioms.
+   * What T holds is used by name. The result proves "(A1) => ... => (An) => false": constructively, that A1..An
+   * can't all hold, given what T believes. With one premise, that is "not A1".
+   */
+  function refutation(d, S, T) {
+    const hyps = new Map(); // key -> the assumption's name
+    const used = new Set(); // keys T holds, used by name
+    const params = new Set();
+    const conv = (p) => {
+      if (p.k === 'use') return expand(p.key);
+      if (p.k === 'var') return p;
+      if (p.k === 'app') return { k: 'app', fn: conv(p.fn), arg: conv(p.arg) };
+      params.add(p.param);
+      return { k: 'lam', param: p.param, body: conv(p.body) };
+    };
+    const expand = (key) => {
+      if (T.byKey.has(key)) { used.add(key); return { k: 'g', key }; }
+      const x = S.byKey.get(key);
+      if (x.kind === 'axiom' || !x.proof) { hyps.set(key, null); return { k: 'h', key }; }
+      return conv(x.proof);
+    };
+    const body = expand(d.key);
+    for (const key of hyps.keys()) {
+      const nm = S.byKey.get(key).name;
+      let n = /^[a-z]/.test(nm) ? nm[0].toUpperCase() + nm.slice(1) : `H${nm}`;
+      while (params.has(n) || [...hyps.values()].includes(n)) n += "'";
+      hyps.set(key, n);
+    }
+    const pr = (n, tm) => {
+      if (n.k === 'g') { const x = T.byKey.get(n.key); return x.module === tm || T.decls.filter((y) => y.name === x.name).length === 1 ? x.name : n.key; }
+      if (n.k === 'h') return hyps.get(n.key);
+      if (n.k === 'var') return n.name;
+      if (n.k === 'lam') { const ps = []; let b = n; while (b.k === 'lam') { ps.push(b.param); b = b.body; } return `\\${ps.join(' ')}. ${pr(b, tm)}`; }
+      const fn = n.fn.k === 'lam' ? `(${pr(n.fn, tm)})` : pr(n.fn, tm);
+      const arg = n.arg.k === 'app' || n.arg.k === 'lam' ? `(${pr(n.arg, tm)})` : pr(n.arg, tm);
+      return `${fn} ${arg}`;
+    };
+    const keys = [...hyps.keys()];
+    const premise = (k) => { const p = S.byKey.get(k).prop; return /=>|\\/.test(p) ? `(${p})` : p; };
+    return {
+      hyps: keys,
+      prop: [...keys.map(premise), 'false'].join(' => '),
+      proof: (tm) => (keys.length ? `\\${keys.map((k) => hyps.get(k)).join(' ')}. ` : '') + pr(body, tm),
+      modules: [...new Set([...used].map((k) => T.byKey.get(k).module))],
+    };
+  }
+
+  /** Keeps a refutation of the selected contradiction in package t: opens New theorem there, filled in. */
+  function keepRefutation(t) {
+    const S = currentLoad(), src = MINE;
+    const d = S.byKey.get(state.sel);
+    const T = loadOf(t);
+    const R = refutation(d, S, T);
+    activate(t);
+    render();
+    const mods = modulesOf(t);
+    const tm = mods.includes(state.lastModule) ? state.lastModule : mods[0];
+    // What the proof uses by name has to be imported where it is written.
+    const file = fileOfModule(tm);
+    const missing = R.modules.filter((m) => m !== tm && !importsOf(state.files[file]).includes(m));
+    if (missing.length) {
+      const text = missing.reduce(withImport, state.files[file]);
+      if (!check(file, text).problems.length) { state.files[file] = text; persist(); reload(); }
+    }
+    const names = R.hyps.map((k) => S.byKey.get(k).name);
+    const pkgs = [...new Set(R.hyps.map((k) => pkgOf(S.byKey.get(k))))].map((p) => isLocal(p) ? p : `${modulesOf(p).join(', ')} (${cidOf(p)})`);
+    const one = names.length === 1;
+    const name = one ? `not_${names[0]}` : `${d.name}_refuted`;
+    const desc = `Refutes ${pkgs.join(' and ')}. Taken with what ${t} believes, ${one ? `its belief ${names[0]} leads` : `its beliefs ${names.join(', ')} together lead`} to a contradiction: ${d.key}, found in ${titleOf(src)}.`;
+    openForm('new', { name, parts: { prop: R.prop, proof: R.proof(tm) }, prop: R.prop, desc }, tm);
+    if (missing.length) $('f-status').insertAdjacentHTML('afterbegin', `<span class="done">Added ${missing.map((m) => `<code>import ${esc(m)};</code>`).join(' ')} to ${esc(tm)}.</span>\n`);
+  }
+
   // ---------- Writing a theorem: new, or editing one ----------
 
   const fileOfModule = (mod) => Object.keys(state.files).find((f) => moduleOfPath(f) === mod);
 
-  function openForm(mode, from) {
+  /** New theorem, in a package of the person's own: if the set being worked in is read only, in one that isn't. */
+  function openNew() {
+    if (!editable()) {
+      const t = state.open.find(isLocal) || FIRST;
+      loadOf(t);
+      activate(t);
+      render();
+    }
+    openForm('new');
+  }
+
+  function openForm(mode, from, inModule) {
     const d = mode === 'edit' ? state.loaded.byKey.get(state.sel) : null;
     if (mode === 'edit' && !d?.parts) {
       alert('This theorem shares its lines with another, so Revival cannot edit it on its own. Edit the file in a text editor.');
@@ -593,9 +861,11 @@
     if (state.view !== 'beliefs') setView('beliefs');
     const mods = Object.keys(state.files).map(moduleOfPath);
     const selMod = state.sel && state.loaded.byKey.get(state.sel)?.module;
-    const curMod = d ? d.module : mods.includes(selMod) ? selMod : mods[0];
+    // It goes where the person is looking: the module they picked, are viewing, or last added to.
+    const prefer = [inModule, state.modSel, state.scope.kind === 'module' && state.scope.name, selMod, state.lastModule].find((m) => m && mods.includes(m));
+    const curMod = d ? d.module : prefer || mods[0];
     $('side').innerHTML = `<form id="form" autocomplete="off" spellcheck="false">
-      <div class="side-head"><h2>${mode === 'new' ? 'New theorem' : 'Edit theorem'}</h2><button type="button" class="x" data-act="cancel" aria-label="Close">×</button></div>
+      <div class="side-head"><h2>${mode === 'new' ? `New theorem in ${esc(MINE)}` : 'Edit theorem'}</h2><button type="button" class="x" data-act="cancel" aria-label="Close">×</button></div>
       <p class="tipline">The graph stays live while you write: click a theorem in it to put its name in the proof.</p>
       <label for="f-name">Name</label>
       <input id="f-name" placeholder="lying_harms_trust">
@@ -773,9 +1043,8 @@
   }
 
   /** Adds `import m;` to the module being written in, after its other imports (Unilog wants them before declarations). */
-  function addImport(m) {
-    const file = fileOfModule(formModule());
-    const lines = state.files[file].split('\n');
+  function withImport(text, m) {
+    const lines = text.split('\n');
     let at = -1;
     lines.forEach((l, i) => { if (/^\s*import\s/.test(l)) at = i; });
     if (at >= 0) lines.splice(at + 1, 0, `import ${m};`);
@@ -783,7 +1052,11 @@
       const first = lines.findIndex((l) => l.trim() && !/^\s*#/.test(l));
       lines.splice(first < 0 ? lines.length : first, 0, `import ${m};`, '');
     }
-    const text = lines.join('\n');
+    return lines.join('\n');
+  }
+  function addImport(m) {
+    const file = fileOfModule(formModule());
+    const text = withImport(state.files[file], m);
     const L = check(file, text);
     if (L.problems.length) {
       $('f-status').className = 'status bad';
@@ -800,7 +1073,7 @@
   /** A click on a theorem: while writing one, it puts the name in the proof; otherwise it selects it. */
   function pick(key) {
     if (!state.form) return select(key);
-    if (state.form.mode === 'module') return;
+    if (!writing()) return;
     const d = currentLoad().byKey.get(key);
     if (!d) return;
     const f = $('f-proof');
@@ -810,7 +1083,7 @@
     f.value = before + ins + after;
     f.focus();
     f.selectionStart = f.selectionEnd = s + ins.length;
-    tgraph.flash(key);
+    tgraph.flash(gid(key));
     checkForm();
   }
 
@@ -825,10 +1098,11 @@
     draft = null;
     document.body.classList.remove('composing');
     state.sel = key;
+    state.lastModule = key.slice(0, key.lastIndexOf('.'));
     if (state.scope.kind === 'browse' || !inScope(state.loaded.byKey.get(key))) state.scope = { kind: 'all' };
     render();
-    tgraph.focus(key);
-    if (wasNew) tgraph.flash(key);
+    tgraph.focus(gid(key));
+    if (wasNew) tgraph.flash(gid(key));
     const el = document.querySelector(`.card[data-key="${CSS.escape(key)}"]`);
     if (el) { el.classList.add('flash'); el.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   }
@@ -852,6 +1126,89 @@
     render();
   }
 
+  // ---------- Opening belief sets, and new packages ----------
+
+  function openOpenPanel() {
+    state.form = { mode: 'open' };
+    if (state.view !== 'beliefs') setView('beliefs');
+    const row = (n) => `<li><button type="button" data-act="open-pkg" data-pkg="${esc(n)}">${dot(n)}<span>${esc(titleOf(n))}<small>${esc(shortCid(n))}${state.open.some((r) => loadOf(r).names.includes(n)) ? ` · in ${esc(state.open.filter((r) => loadOf(r).names.includes(n)).map(titleOf).join(', '))}` : ''}</small></span></button></li>`;
+    const mine = [...locals.keys()].filter((n) => !state.open.includes(n));
+    const pinned = sample.packages.map((p) => p.name).filter((n) => !state.open.includes(n));
+    $('side').innerHTML = `<div id="form">
+      <div class="side-head"><h2>Open a belief set</h2><button type="button" class="x" data-act="cancel" aria-label="Close">×</button></div>
+      <p class="tipline">Each belief set opens in a box of its own, beside the others: a package, and everything it depends on. Open someone else's to look for what's wrong with it next to your own.</p>
+      <h3>Your packages</h3>${mine.length ? `<ul class="links">${mine.map(row).join('')}</ul>` : '<p class="note">All of them are open.</p>'}
+      <div class="btn-row"><button type="button" class="ghost" data-act="new-pkg">+ New package</button></div>
+      <h3>Pinned on this computer</h3>${pinned.length ? `<ul class="links">${pinned.map(row).join('')}</ul>` : '<p class="note">All of them are open.</p>'}
+      <p class="note">Opening one changes nothing: it is not a dependency, so none of it joins any other set.</p></div>`;
+  }
+
+  const BIRDS = ['Wren', 'Kite', 'Tern', 'Finch', 'Lark', 'Rook', 'Swift', 'Plover'];
+  function openPackageForm(dep) {
+    state.form = { mode: 'package' };
+    if (state.view !== 'beliefs') setView('beliefs');
+    const ns = BIRDS[Math.floor(Math.random() * BIRDS.length)] + Math.random().toString(16).slice(2, 6);
+    const name = dep ? `critique-of-${modulesOf(dep)[0].split('.').pop().toLowerCase()}` : '';
+    $('side').innerHTML = `<form id="form" autocomplete="off" spellcheck="false">
+      <div class="side-head"><h2>New package</h2><button type="button" class="x" data-act="cancel" aria-label="Close">×</button></div>
+      <p class="tipline">A package of your own: a folder on this computer, with a module to write in. ${dep ? 'Depending on the package you critique puts all of it in this one\'s set, so you can derive a contradiction from it, then keep the refutation in your main package.' : ''}</p>
+      <label for="k-name">Name <span>the folder's name, until it is published</span></label>
+      <input id="k-name" value="${esc(name)}" placeholder="my-arguments">
+      <label for="k-ns">Namespace <span>the first part of its modules' names, so they can't clash with others'</span></label>
+      <input id="k-ns" value="${esc(ns)}">
+      <label>Depends on <span>all of each is in the new package's set</span></label>
+      <div class="checks">${sample.packages.map((p) => `<label><input type="checkbox" value="${esc(p.name)}"${p.name === dep ? ' checked' : ''}>${dot(p.name)}${esc(titleOf(p.name))} <small>${esc(shortCid(p.name))}</small></label>`).join('')}</div>
+      <p class="status" id="k-status" aria-live="polite"></p>
+      <p class="note">In the app, Revival would ask DPM to create the package and fetch what it depends on.</p>
+      <div class="actions"><button type="button" class="ghost" data-act="cancel">Cancel</button>
+        <button type="submit" class="primary" id="k-add">Create package</button></div>
+    </form>`;
+    $('form').addEventListener('input', checkPackageForm);
+    $('form').addEventListener('submit', (e) => { e.preventDefault(); createPackage(); });
+    checkPackageForm();
+    $('k-name').focus();
+  }
+
+  function packageDraft() {
+    const name = $('k-name').value.trim(), namespace = $('k-ns').value.trim();
+    const deps = [...document.querySelectorAll('.checks input:checked')].map((i) => i.value);
+    if (!/^[a-z0-9][a-z0-9-]*$/.test(name)) return { error: name ? 'A name is lowercase letters, digits and -.' : 'Give it a name.' };
+    if (known(name)) return { error: `There is already a package named ${name}.` };
+    if (!/^[A-Za-z][A-Za-z0-9_']*$/.test(namespace)) return { error: 'A namespace is one name part: letters, digits, _ and \', starting with a letter.' };
+    if ([...locals.values()].some((l) => l.namespace === namespace)) return { error: `Another of your packages uses the namespace ${namespace}.` };
+    return { name, namespace, deps, files: { [`${namespace}/Beliefs.ul`]: `# ${name}'s own theorems.\n` } };
+  }
+  function checkPackageForm() {
+    const k = packageDraft();
+    $('k-status').className = `status ${k.error ? 'bad' : 'ok'}`;
+    $('k-status').textContent = k.error || `Ready: ${k.namespace}/Beliefs.ul, to write in${k.deps.length ? `, with ${k.deps.length} dependenc${k.deps.length === 1 ? 'y' : 'ies'}` : ''}.`;
+    $('k-add').disabled = !!k.error;
+  }
+  function createPackage() {
+    const k = packageDraft();
+    if (k.error) return;
+    locals.set(k.name, k);
+    const L = loadTree(k.name);
+    if (L.problems.length) {
+      locals.delete(k.name);
+      $('k-status').className = 'status bad';
+      $('k-status').textContent = `Its dependencies don't check together: ${clean(L.problems[0].message)}`;
+      return;
+    }
+    state.loads.set(k.name, L);
+    state.form = null;
+    activate(k.name);
+    persist();
+    render(true);
+  }
+
+  function closeSet(r) {
+    state.open = state.open.filter((x) => x !== r);
+    if (r === MINE) activate(state.open[0]);
+    persist();
+    render(true);
+  }
+
   // ---------- Packages graph ----------
 
   const pgraph = new ForceGraph($('pstage'), {
@@ -866,21 +1223,23 @@
     onHover: tip,
   });
 
+  const holderOf = (n) => state.open.map(loadOf).find((L) => L.names.includes(n));
   function pkgCount(n) {
-    const L = state.loaded.names.includes(n) ? state.loaded : browseLoad(n);
-    return L.decls.filter((d) => pkgOf(d) === n).length;
+    return (holderOf(n) || browseLoad(n)).decls.filter((d) => pkgOf(d) === n).length;
   }
   function pkgRelated(n) {
-    const all = [MINE, ...sample.packages.map((p) => p.name)];
+    const all = [...locals.keys(), ...sample.packages.map((p) => p.name)];
     return new Set([...depsOf(n), ...all.filter((m) => depsOf(m).includes(n))]);
   }
 
   function renderPkgGraph(fit) {
-    const tree = state.loaded.names;
+    // Every open belief set's tree: their roots on the left, what they depend on to the right.
+    const roots = state.open;
+    const tree = [...new Set(roots.flatMap((r) => loadOf(r).names))];
     const pins = sample.packages.map((p) => p.name).filter((n) => !tree.includes(n));
-    const depth = new Map([[MINE, 0]]);
+    const depth = new Map(roots.map((r) => [r, 0]));
     const walk = (n) => depsOf(n).forEach((c) => { const d = depth.get(n) + 1; if ((depth.get(c) ?? -1) < d) { depth.set(c, d); walk(c); } });
-    walk(MINE);
+    roots.forEach(walk);
     // Dependencies flow left to right by depth; pinned packages outside the tree float in a band above.
     const nodes = [...tree, ...pins].map((n) => {
       const inTree = tree.includes(n);
@@ -888,12 +1247,12 @@
       const count = pkgCount(n);
       return {
         id: n, pkg: true, count, r: 20 + 3.2 * Math.sqrt(count), title: titleOf(n), labelWidth: titleOf(n).length * 8.5,
-        anchor: { x: dp * 210, y: inTree ? 60 : -230, sx: 1, sy: inTree ? 0.35 : 1.5 },
-        sub: n === MINE ? 'this package' : shortCid(n),
-        status: n === MINE ? 'this package' : inTree ? 'a dependency, in the set' : 'pinned, outside the set',
-        cls: `p ${n === MINE ? 'root' : inTree ? 'tree' : 'pin'}`,
+        anchor: { x: dp * 210, y: roots.includes(n) ? 60 + (roots.indexOf(n) - (roots.length - 1) / 2) * 170 : inTree ? 60 : -230, sx: 1, sy: roots.includes(n) ? 1 : inTree ? 0.35 : 1.5 },
+        sub: isLocal(n) ? 'your package' : shortCid(n),
+        status: roots.includes(n) ? (n === MINE ? 'the set being worked in' : 'an open belief set') : inTree ? 'a dependency, in a set' : 'pinned, outside every open set',
+        cls: `p ${roots.includes(n) ? `root${n === MINE ? ' cur' : ''}` : inTree ? 'tree' : 'pin'}`,
         style: `--c:${colorOf(n)}`,
-        aria: `${titleOf(n)}, ${n === MINE ? 'this package' : inTree ? 'a dependency' : 'pinned, not a dependency'}`,
+        aria: `${titleOf(n)}, ${roots.includes(n) ? 'an open belief set' : inTree ? 'a dependency' : 'pinned, not a dependency'}`,
       };
     });
     const links = [];
@@ -904,24 +1263,26 @@
 
   function renderPkgSide() {
     const n = state.pkgSel;
-    const L = state.loaded;
-    const inTree = L.names.includes(n);
-    const decls = (inTree ? L : browseLoad(n)).decls.filter((d) => pkgOf(d) === n);
-    const mods = [...new Set(decls.map((d) => d.module))];
-    const users = L.names.filter((m) => depsOf(m).includes(n));
+    const holder = holderOf(n);
+    const decls = (holder || browseLoad(n)).decls.filter((d) => pkgOf(d) === n);
+    const mods = [...new Set([...decls.map((d) => d.module), ...modulesOf(n)])].sort();
+    const sets = state.open.filter((r) => r !== n && loadOf(r).names.includes(n));
+    const users = [...locals.keys(), ...sample.packages.map((p) => p.name)].filter((m) => depsOf(m).includes(n) && state.open.some((r) => loadOf(r).names.includes(m)));
     const ax = decls.filter((d) => d.kind === 'axiom').length;
-    const status = n === MINE ? ['root', 'This package'] : inTree ? ['tree', 'A dependency: in the set'] : ['browse', 'Pinned, outside the set'];
+    const open = state.open.includes(n);
+    const status = open ? ['root', n === MINE ? 'The set being worked in' : 'An open belief set']
+      : sets.length ? ['tree', `A dependency of ${sets.map(titleOf).join(', ')}`] : ['browse', 'Pinned, outside every open set'];
     $('pside').innerHTML =
-      `<span class="badge ${status[0]}" style="--c:${colorOf(n)}">${status[1]}</span><h2>${esc(n === MINE ? MINE : modulesOf(n).join(', '))}</h2>` +
-      `<dl class="facts">${n === MINE ? `<dt>Namespace</dt><dd>${esc(sample.mine.namespace)}</dd><dt>CID</dt><dd>not published yet</dd>` : `<dt>CID</dt><dd><code>${esc(cidOf(n))}</code></dd>`}` +
+      `<span class="badge ${status[0]}" style="--c:${colorOf(n)}">${esc(status[1])}</span><h2>${esc(isLocal(n) ? n : modulesOf(n).join(', '))}</h2>` +
+      `<dl class="facts">${isLocal(n) ? `<dt>Namespace</dt><dd>${esc(locals.get(n).namespace)}</dd><dt>CID</dt><dd>not published yet</dd>` : `<dt>CID</dt><dd><code>${esc(cidOf(n))}</code></dd>`}` +
       `<dt>Axioms</dt><dd>${ax}</dd><dt>Inferences</dt><dd>${decls.length - ax}</dd>` +
       `<dt>Modules</dt><dd>${mods.map(esc).join(', ') || 'none'}</dd>` +
       `<dt>Depends on</dt><dd>${depsOf(n).map((m) => esc(titleOf(m))).join('; ') || 'nothing'}</dd>` +
-      (inTree && n !== MINE ? `<dt>Used by</dt><dd>${users.map((m) => esc(titleOf(m))).join('; ')}</dd>` : '') + `</dl>` +
-      (n === MINE ? '' : `<p class="note">A package has no name, only its CID. Revival names it by the modules it holds.</p>`) +
+      (users.length ? `<dt>Used by</dt><dd>${users.map((m) => esc(titleOf(m))).join('; ')}</dd>` : '') + `</dl>` +
+      (isLocal(n) ? '' : `<p class="note">A package has no name, only its CID. Revival names it by the modules it holds.</p>`) +
       `<div class="btn-row"><button type="button" class="primary" data-act="show-pkg" data-pkg="${esc(n)}">Show its theorems</button>` +
-      (n !== MINE ? `<button type="button" class="ghost" data-copy="${esc(cidOf(n))}">Copy CID</button>` : '') + `</div>` +
-      (inTree || n === MINE ? '' : `<p class="note">Adding it as a dependency, which would put all of it in the set, comes in a later step.</p>`);
+      (open ? '' : `<button type="button" class="ghost" data-act="open-pkg" data-pkg="${esc(n)}">Open it beside the others</button>`) +
+      (isLocal(n) ? '' : `<button type="button" class="ghost" data-copy="${esc(cidOf(n))}">Copy CID</button>`) + `</div>`;
   }
 
   // ---------- Search ----------
@@ -959,15 +1320,30 @@
 
   // ---------- Persistence ----------
 
+  const snapshot = () => ({ locals: [...locals.values()], open: state.open, active: MINE, view: state.view, mode: state.mode });
   function persist() {
-    try { localStorage.setItem(KEY, JSON.stringify(state.files)); } catch {}
+    try { localStorage.setItem(KEY, JSON.stringify(snapshot())); } catch {}
   }
   function restore(saved) {
-    let files = saved?.files;
-    if (!files) try { files = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
-    if (files && typeof files === 'object') state.files = files;
-    if (saved?.view) state.view = saved.view;
-    if (saved?.mode) state.mode = saved.mode;
+    let data = saved?.locals ? saved : null;
+    if (!data) try { data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
+    if (data?.locals?.length) {
+      locals.clear();
+      for (const l of data.locals) locals.set(l.name, l);
+    } else {
+      // An earlier version of this page kept only the one package's files.
+      let files = saved?.files;
+      if (!files) try { files = JSON.parse(localStorage.getItem(OLD_KEY) || 'null'); } catch {}
+      if (files && typeof files === 'object') locals.get(FIRST).files = files;
+    }
+    const open = (data?.open || DEFAULT_OPEN).filter(known);
+    state.open = open.length ? open : [FIRST];
+    MINE = state.open.includes(data?.active) ? data.active : state.open[0];
+    state.files = filesOf(MINE);
+    state.pkgSel = MINE;
+    const view = saved?.view || data?.view, mode = saved?.mode || data?.mode;
+    if (view) state.view = view;
+    if (mode) state.mode = mode;
   }
 
   // ---------- Wiring ----------
@@ -982,6 +1358,7 @@
     render(true);
   }
   function render(fit = false) {
+    renderTop();
     if (state.view === 'beliefs') {
       renderScopes();
       renderHead();
@@ -1006,14 +1383,31 @@
       else renderCards();
       renderSide();
     }
-    if (state.sel && state.mode === 'graph') tgraph.focus(state.sel);
+    if (state.sel && state.mode === 'graph') tgraph.focus(gid(state.sel));
   }
 
   function act(el) {
     const a = el.dataset.act;
-    if (a === 'new') openForm('new');
+    if (a === 'new') openNew();
     if (a === 'edit') openForm('edit');
-    if (a === 'copy-in') openForm('new', currentLoad().byKey.get(state.sel));
+    if (a === 'copy-in') {
+      const from = currentLoad().byKey.get(state.sel);
+      if (el.dataset.ws !== MINE) { activate(el.dataset.ws); render(); }
+      openForm('new', from);
+    }
+    if (a === 'refute') keepRefutation(el.dataset.ws);
+    if (a === 'open-ws') openOpenPanel();
+    if (a === 'new-pkg') openPackageForm(el.dataset.dep);
+    if (a === 'close-ws') closeSet(el.dataset.ws);
+    if (a === 'open-pkg') {
+      state.form = null;
+      document.body.classList.remove('composing');
+      loadOf(el.dataset.pkg);
+      activate(el.dataset.pkg);
+      state.scope = { kind: 'all' };
+      setView('beliefs');
+      render(true);
+    }
     if (a === 'cancel') closeForm();
     if (a === 'delete') deleteTheorem(el);
     if (a === 'close') { state.modSel = null; select(null); }
@@ -1026,17 +1420,28 @@
       checkForm();
     }
     if (a === 'reset') {
-      state.files = { ...sample.mine.files };
-      persist();
+      freshLocals();
+      state.open = [...DEFAULT_OPEN];
+      state.loads.clear();
+      state.browse.clear();
+      MINE = FIRST;
+      state.files = filesOf(FIRST);
+      state.pkgSel = FIRST;
+      state.scope = { kind: 'all' };
       state.form = null;
       state.sel = null;
+      state.modSel = null;
+      state.lastModule = null;
       document.body.classList.remove('composing');
+      state.loaded = null;
       reload();
+      persist();
       render(true);
     }
     if (a === 'show-pkg') {
       const n = el.dataset.pkg;
-      state.scope = n === MINE ? { kind: 'all' } : state.loaded.names.includes(n) ? { kind: 'package', name: n } : { kind: 'browse', name: n };
+      if (state.open.includes(n)) activate(n);
+      state.scope = state.open.includes(n) ? { kind: 'all' } : state.loaded.names.includes(n) ? { kind: 'package', name: n } : { kind: 'browse', name: n };
       state.sel = null;
       setView('beliefs');
     }
@@ -1050,6 +1455,12 @@
       return;
     }
     if (t.dataset.act) return act(t);
+    if (t.dataset.ws) {
+      if (writing() || state.form?.mode === 'module') return;
+      state.form = null;
+      activate(t.dataset.ws);
+      return render();
+    }
     if (t.closest('#results')) {
       $('results').hidden = true;
       $('q').value = '';
@@ -1079,12 +1490,12 @@
   });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('q').focus(); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && state.form) { e.preventDefault(); if (state.form.mode === 'module') addModule(); else saveForm(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && state.form) { e.preventDefault(); if (state.form.mode === 'module') addModule(); else if (writing()) saveForm(); }
     if (e.key === 'Escape') { $('results').hidden = true; $('tip').hidden = true; }
   });
   $('v-beliefs').addEventListener('click', () => setView('beliefs'));
   $('v-packages').addEventListener('click', () => setView('packages'));
-  $('new-btn').addEventListener('click', () => openForm('new'));
+  $('new-btn').addEventListener('click', openNew);
   $('q').addEventListener('input', (e) => search(e.target.value));
   $('q').addEventListener('focus', (e) => search(e.target.value));
   $('stage').addEventListener('dblclick', () => tgraph.refit());
@@ -1097,13 +1508,9 @@
   function start(saved) {
     restore(saved);
     reload();
-    if (!state.loaded) {
-      state.files = { ...sample.mine.files };
-      reload();
-    }
     setView(state.view);
   }
-  window.claude?.hot?.snapshot?.(() => ({ files: state.files, view: state.view, mode: state.mode }));
+  window.claude?.hot?.snapshot?.(snapshot);
   if (window.claude?.hot?.ready) window.claude.hot.ready(start);
   else start(window.claude?.hot?.data ?? {});
 }

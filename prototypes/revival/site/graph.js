@@ -77,6 +77,8 @@
         n.vx = n.vy = 0;
       }
       this.nodes = nodes;
+      // A box keeps where it had moved to.
+      for (const g of groups) { const was = this.groupById?.get(g.id); if (g.box && was?.off !== undefined) g.off = was.off; }
       this.groups = groups;
       this.groupById = new Map(groups.map((g) => [g.id, g]));
       this.build();
@@ -99,10 +101,11 @@
         g.lineage = this.groups.filter((a) => within(g, a) || within(a, g));
       }
       for (const g of [...this.groups].sort((a, b) => a.depth - b.depth)) {
-        g.el = make('g', { class: `hull ${g.cls || ''}`, style: g.style || '' }, this.hullLayer);
-        g.circle = make('circle', {}, g.el);
+        g.el = make('g', { class: `hull ${g.box ? 'box ' : ''}${g.cls || ''}`, style: g.style || '' }, this.hullLayer);
+        // A group with `box` is drawn as a dashed box (a whole belief set); the others as circles (modules).
+        g.circle = make(g.box ? 'rect' : 'circle', g.box ? { rx: 22 } : {}, g.el);
         // Labels sit in a layer of their own, above every region, so no circle covers one.
-        g.text = make('text', { style: g.style || '', class: `hull-label ${g.cls || ''}`, 'text-anchor': 'middle', tabindex: 0, role: 'button', 'aria-label': `${g.label}: about this module`, 'data-group': g.id }, this.labelLayer);
+        g.text = make('text', { style: g.style || '', class: `hull-label ${g.box ? 'box-label ' : ''}${g.cls || ''}`, 'text-anchor': g.box ? 'start' : 'middle', tabindex: 0, role: 'button', 'aria-label': `${g.label}: ${g.box ? 'about this belief set' : 'about this module'}`, 'data-group': g.id }, this.labelLayer);
         g.text.textContent = g.label;
       }
       for (const l of this.links) l.el = make('path', { class: `link ${l.cls || ''}`, 'marker-end': `url(#${this.svg.id}-arrow)` }, this.linkLayer);
@@ -183,10 +186,24 @@
       // Regions that aren't nested in one another keep apart: each pushes the other's theorems away.
       if (this.groups.length > 1) {
         const hs = this.hulls();
+        this.pack(hs);
         for (let i = 0; i < hs.length; i++) {
           for (let j = i + 1; j < hs.length; j++) {
             const p = hs[i], q = hs[j];
             if (p.g.lineage.includes(q.g)) continue;
+            if (p.box || q.box) {
+              // Boxes keep apart from each other: the one with less overlap gives way, along that axis.
+              if (!p.box || !q.box) continue;
+              const ox = Math.min(p.box.x1, q.box.x1) - Math.max(p.box.x0, q.box.x0) + 48;
+              const oy = Math.min(p.box.y1, q.box.y1) - Math.max(p.box.y0, q.box.y0) + 48;
+              if (ox <= 0 || oy <= 0) continue;
+              const alongX = ox / (p.box.x1 - p.box.x0 + q.box.x1 - q.box.x0) < oy / (p.box.y1 - p.box.y0 + q.box.y1 - q.box.y0);
+              const sx = alongX ? Math.sign(q.cx - p.cx || 1) * ox : 0, sy = alongX ? 0 : Math.sign(q.cy - p.cy || 1) * oy;
+              const f = a * 0.3;
+              for (const n of p.g.members) { n.vx -= sx * f; n.vy -= sy * f; }
+              for (const n of q.g.members) { n.vx += sx * f; n.vy += sy * f; }
+              continue;
+            }
             const dx = q.cx - p.cx, dy = q.cy - p.cy, d = Math.hypot(dx, dy) || 1;
             const over = p.R + q.R + 24 - d;
             if (over <= 0) continue;
@@ -204,6 +221,25 @@
       this.alpha += (this.alphaTarget - this.alpha) * 0.0228;
     }
 
+    /**
+     * Boxes sit side by side, left to right, a gap apart, by the size they really are: each box's nodes are anchored
+     * relative to it (`anchor.lx`), and the box's offset moves toward where its neighbours leave room for it.
+     */
+    pack(hs) {
+      const boxes = hs.filter((h) => h.box && h.g.off !== undefined);
+      if (boxes.length < 1) return;
+      const gap = 90;
+      const width = boxes.reduce((a, h) => a + h.box.x1 - h.box.x0, 0) + gap * (boxes.length - 1);
+      let x = -width / 2;
+      for (const h of boxes) {
+        const g = h.g, w = h.box.x1 - h.box.x0;
+        const want = g.off + (x - h.box.x0);
+        g.off += (want - g.off) * 0.08;
+        x += w + gap;
+        for (const n of g.members) if (n.anchor && n.anchor.lx !== undefined) n.anchor.x = n.anchor.lx + g.off;
+      }
+    }
+
     bounds() {
       let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
       for (const n of this.nodes) {
@@ -212,6 +248,11 @@
         y0 = Math.min(y0, n.y - n.r - 30); y1 = Math.max(y1, n.y + n.r + this.o.labelRoom);
       }
       for (const h of this.hulls()) {
+        if (h.box) {
+          x0 = Math.min(x0, h.box.x0 - 12); x1 = Math.max(x1, h.box.x1 + 12, h.box.x0 + h.g.label.length * 8 + 30);
+          y0 = Math.min(y0, h.box.y0 - 12); y1 = Math.max(y1, h.box.y1 + 12);
+          continue;
+        }
         const w = (h.g.label.length * 7.6) / 2;
         x0 = Math.min(x0, h.cx - h.R - 4, h.cx - w); x1 = Math.max(x1, h.cx + h.R + 4, h.cx + w);
         y0 = Math.min(y0, h.cy - h.R - 26); y1 = Math.max(y1, h.cy + h.R + 4);
@@ -262,6 +303,16 @@
         const inner = this.groups.filter((c) => c.parent === g.id && out.has(c.id)).map((c) => out.get(c.id));
         for (const h of inner) items.push({ x: h.cx, y: h.cy, r: h.R + 12 });
         if (!items.length) continue;
+        if (g.box) {
+          // Room round what it holds, and above it for its name and the names of the circles at its top.
+          const box = {
+            x0: Math.min(...items.map((i) => i.x - i.r)) - 26, x1: Math.max(...items.map((i) => i.x + i.r)) + 26,
+            y0: Math.min(...items.map((i) => i.y - i.r)) - 60, y1: Math.max(...items.map((i) => i.y + i.r)) + 26,
+          };
+          const cx = (box.x0 + box.x1) / 2, cy = (box.y0 + box.y1) / 2;
+          out.set(g.id, { g, cx, cy, R: Math.hypot(box.x1 - cx, box.y1 - cy), box });
+          continue;
+        }
         // Centred on the middle of what it holds, which keeps the circle close to the smallest that fits.
         const cx = (Math.min(...items.map((i) => i.x - i.r)) + Math.max(...items.map((i) => i.x + i.r))) / 2;
         const cy = (Math.min(...items.map((i) => i.y - i.r)) + Math.max(...items.map((i) => i.y + i.r))) / 2;
@@ -275,8 +326,14 @@
       this.view.setAttribute('transform', `translate(${this.tx},${this.ty}) scale(${this.k})`);
       this.svg.classList.toggle('far', this.k < 0.6);
       for (const g of this.groups) g.el.style.display = g.text.style.display = 'none';
-      for (const { g, cx, cy, R } of this.hulls()) {
+      for (const { g, cx, cy, R, box } of this.hulls()) {
         g.el.style.display = g.text.style.display = '';
+        if (box) {
+          g.circle.setAttribute('x', box.x0); g.circle.setAttribute('y', box.y0);
+          g.circle.setAttribute('width', box.x1 - box.x0); g.circle.setAttribute('height', box.y1 - box.y0);
+          g.text.setAttribute('x', box.x0 + 20); g.text.setAttribute('y', box.y0 + 26);
+          continue;
+        }
         g.circle.setAttribute('cx', cx); g.circle.setAttribute('cy', cy); g.circle.setAttribute('r', R);
         g.text.setAttribute('x', cx); g.text.setAttribute('y', cy - R - 8);
       }
@@ -293,12 +350,12 @@
       for (const n of this.nodes) n.el.setAttribute('transform', `translate(${n.x},${n.y})`);
     }
 
-    /** Marks the selected node and the ones related to it; the rest fade. `off` fades nodes a filter hides. */
     /** Marks one group's region as selected (or none). */
     markGroup(id) {
       for (const g of this.groups) { g.el?.classList.toggle('on', g.id === id); g.text?.classList.toggle('on', g.id === id); }
     }
 
+    /** Marks the selected node and the ones related to it; the rest fade. `off` fades nodes a filter hides. */
     highlight(sel, related = new Set(), off = new Set()) {
       const lit = (id) => id === sel || related.has(id);
       for (const n of this.nodes) {

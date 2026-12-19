@@ -280,3 +280,29 @@ details.gen summary { cursor: pointer; font-size: 13px; color: var(--soft); padd
 @media (prefers-reduced-motion: reduce) {
   .card, .card.flash, .node, .node .body, .node.born .body { transition: none; animation: none }
 }
+
+/* Several belief sets, side by side: each a dashed box */
+.hull.box rect { fill: var(--c); fill-opacity: .02; stroke: var(--c); stroke-opacity: .5; stroke-width: 1.6; stroke-dasharray: 9 7; stroke-linecap: round; pointer-events: none }
+.hull.box.cur rect { stroke-opacity: .95; stroke-width: 2.4; fill-opacity: .035 }
+.hull-label.box-label { font-size: 15px; font-weight: 700 }
+#scopes button.ws { font-weight: 500 }
+#scopes button.ws.cur { background: var(--panel); font-weight: 700; box-shadow: inset 3px 0 0 var(--fire) }
+#scopes button.ws span { font-weight: 400 }
+.node.t.contra .body { fill: var(--bad); stroke: var(--bg); stroke-width: 2.5 }
+.node .falsum { fill: #fff; font: 700 13px Inter, system-ui, sans-serif; text-anchor: middle; pointer-events: none }
+.node.ghost .falsum { display: none }
+.node.empty .body { fill: var(--bg); stroke: var(--c); stroke-width: 1.5; stroke-dasharray: 3 3 }
+.node.empty .plus { fill: var(--c); font: 600 14px Inter, system-ui, sans-serif; text-anchor: middle; pointer-events: none }
+.node.empty .label { fill: var(--soft); font-style: italic }
+.node.p.root .body { fill: var(--c) }
+.node.p.root.cur .body { stroke: var(--ink); stroke-width: 3 }
+.lg-contra { fill: var(--bad) }
+.legend .lg-contra + text { fill: #fff }
+.badge.contra { background: var(--bad); color: #fff }
+.contra-note { border-left: 4px solid var(--bad); padding-left: 10px }
+.refute { display: flex; flex-direction: column; gap: 6px; margin: 8px 0 12px; padding: 10px 12px; border-radius: 12px; background: var(--bg); border: 1px solid var(--line); border-left: 4px solid var(--bad); font-size: 14px }
+.refute > span { font-size: 13px; color: var(--soft) }
+.refute button { align-self: flex-start }
+.checks { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px }
+.checks label { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 400; margin: 0 }
+.checks small { color: var(--soft); font-family: var(--mono); font-size: 12px }

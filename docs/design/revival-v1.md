@@ -333,6 +333,68 @@ Version 1 finds conflicts without a prover:
 Each conflict shows the statements involved, side by side, with their stance buttons: *"These can't all be
 true. Change one?"* You can leave a conflict as it is. Revival marks it and never refuses a stance.
 
+### Belief sets side by side
+
+One Revival window can hold several belief sets: a belief set is a package together with everything it depends
+on. Your own package is one; another is someone else's package, opened to look for what's wrong with it; another
+can be a package of yours written to argue against it. Seeing them next to each other, in one window, is the
+point: you reason about other people's beliefs and your own at the same time, and faults in theirs can show you
+something about yours.
+
+- **Each open set is a dashed box** in the graph, around its module circles, labelled with the package and
+  whether it is yours (a folder Revival writes to) or read only (a published package, fixed by its CID). The
+  boxes sit side by side and never contain one another. A theorem that two sets both hold, like a shared
+  dependency, is drawn in each box, and selecting it in one lights it up in the others.
+- **You work in one set at a time.** The left column lists the open sets, and below them the scopes of the one
+  you're working in; the panel, search, cards and New theorem are about that set. Clicking another box's name,
+  or a theorem in it, moves the work there. While you write a theorem, clicking one in another box puts its
+  name in the proof only if your set holds it too: otherwise the panel says so, and **Edit a copy** is the way
+  to bring it over.
+- **Open or create** offers your other packages and the packages pinned on this computer, and **New package**:
+  a name, a namespace, and what it depends on. Opening a set changes nothing: it isn't a dependency of
+  anything, so none of it joins another set. On a read-only set, **Critique it in a new package** creates a
+  package of yours that depends on it, so that you can derive a contradiction from it in a set of your own.
+  (Revival asks DPM to create the package and fetch its dependencies.)
+- The **Packages** view shows the trees of every open set together, so shared dependencies are visible as
+  shared.
+- Only the narrower scopes (a module, a dependency) show one set on its own.
+
+### Keeping a refutation
+
+A theorem that proves `false` is a contradiction, drawn red with ⊥. In someone else's set it means their
+beliefs, perhaps together with ones you share, can't all be true. Your package can record that without
+depending on theirs, which would put all of their beliefs in your set.
+
+On a contradiction, the panel offers **Keep the refutation in** each of your open packages. Revival builds the
+theorem from the contradiction's proof, mechanically:
+
+- what your set holds is used by name, and imported where it is written;
+- each axiom it rests on that your set doesn't hold becomes a premise, an assumption of the proof;
+- each inference your set doesn't hold is written out in full, down to those axioms.
+
+The result proves *if A1 and … and An, then false*: that A1…An can't all be true, given what you believe. With
+one premise that is *not A1*. This is constructive: it is not a proof of "the opposite" of each belief, which
+would need excluded middle. For the sample's Kant-versus-Mill clash, kept in a package that holds Kant's
+belief, it is
+
+```
+# Refutes Ethics.Mill (bafybeim1llut1l1ty). Taken with what my-beliefs believes, its belief
+# saving_lives_permitted leads to a contradiction: Debate.Clash.clash, found in Debate.Clash.
+not_saving_lives_permitted : (\X. saves_lives X => permitted X) => false =
+    \Saving_lives_permitted. wrong_excludes_permitted (lying_is_wrong lie_to_murderer)
+        (Saving_lives_permitted lie_saves_friend);
+```
+
+It opens in New theorem, filled in, so you can rename it or reword its description before adding it, and
+Unilog checks it like anything else. If your set already holds every belief the contradiction rests on, there
+is nothing to keep: your own set proves `false`, and Revival says so. Because the refutation names the beliefs
+it refutes in its premises, adopting that package later would put a proof of `false` one step away in your own
+set (the refutation applied to the belief it refutes), and Revival would show that as a conflict. Building the refutation could later move into Unilog itself, as a command.
+
+"Absurd" in the everyday sense works the same way: *the sky is red* is absurd only given what you believe
+about the sky. Write those beliefs as axioms in your own package, and their claim leads to `false` together
+with yours.
+
 ### Follows from my beliefs
 
 Statements you haven't taken a stance on that follow from what you hold:
@@ -389,7 +451,8 @@ right from the open package, and pinned packages outside the tree float in a ban
 The first screen offers:
 
 - **Create a new belief package:** choose a folder and a namespace.
-- **Open a package:** a package source folder on disk.
+- **Open a package:** a package source folder on disk. Further packages open beside it, each in a box of its
+  own ([above](#belief-sets-side-by-side)).
 - **Open by CID** (with DPM): Revival fetches a published package and its dependencies into a folder you
   choose.
 
@@ -480,7 +543,8 @@ Not in version 1. When it comes:
 - AI of any kind.
 - Proof search beyond simple steps.
 - Indexes, and finding replies to a statement.
-- Comparing worldviews, topic maps and live debates (in [the Revival experience](revival-experience.md)).
+- Topic maps and live debates (in [the Revival experience](revival-experience.md)). Belief sets side by side
+  are the start of comparing worldviews.
 - Identity, following and feeds.
 - Readings for symbols, and glosses.
 

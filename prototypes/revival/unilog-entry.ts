@@ -2,7 +2,7 @@
  * Unilog for the browser, for the Revival prototype: the real checker, given files from memory.
  * Everything a card shows (its kind, what it proves, what it rests on) comes from here.
  */
-import { keyOf, propositionTerm, type Declaration } from '../../src/check';
+import { keyOf, propositionTerm, type Declaration, type Derivation } from '../../src/check';
 import { UnilogError } from '../../src/errors';
 import { parseProposition } from '../../src/parser';
 import type { PropExpr } from '../../src/syntax';
@@ -20,6 +20,21 @@ export interface Decl {
     file: string;
     line: number;
     endLine: number;
+    /** For inferences: the proof, with each name resolved to the declaration it means. */
+    proof?: ProofTree;
+}
+
+/** A proof, resolved: a use of a declaration (by key), of an assumption (by name), an application, or an assumption. */
+export type ProofTree =
+    | { k: 'use'; key: string }
+    | { k: 'var'; name: string }
+    | { k: 'app'; fn: ProofTree; arg: ProofTree }
+    | { k: 'lam'; param: string; body: ProofTree };
+
+function tree(p: Derivation): ProofTree {
+    if (p.k === 'use') return p.decl ? { k: 'use', key: keyOf(p.decl) } : { k: 'var', name: p.text };
+    if (p.k === 'apply') return { k: 'app', fn: tree(p.fn), arg: tree(p.arg) };
+    return { k: 'lam', param: p.param, body: tree(p.body) };
 }
 
 export interface Problem {
@@ -93,6 +108,7 @@ export function load(files: Record<string, string>, roots: string[]): Loaded {
         file: d.loc.file,
         line: d.loc.line,
         endLine: d.loc.end?.line ?? d.loc.line,
+        proof: d.proof && tree(d.proof),
     }));
     const search = (query: string, test: (d: Declaration, q: Term) => boolean): string[] => {
         let q: Term;
