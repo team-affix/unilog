@@ -146,7 +146,7 @@ body.composing #stage .node { cursor: copy }
   background: var(--ink); color: var(--bg); border-radius: 10px; padding: 8px 12px; font-size: 14px; line-height: 1.4;
   box-shadow: 0 10px 28px #0004;
 }
-#tip p { margin: 4px 0 0; opacity: .85 }
+#tip p { margin: 4px 0 0; opacity: .85; white-space: pre-line }
 #tip small { display: block; margin-top: 4px; font: 12px var(--mono); opacity: .7 }
 #tip em { display: block; margin-top: 4px; font-style: normal; font-weight: 600; color: light-dark(#ffb38f, #c2410c) }
 
@@ -186,6 +186,7 @@ body.composing #stage .node { cursor: copy }
 #side h2, #pside h2 { font-size: 20px; line-height: 1.3; margin: 8px 0 10px; letter-spacing: -.01em }
 .side-head { display: flex; align-items: center; justify-content: space-between; gap: 8px }
 .side-head h2 { margin: 0 !important }
+.side-head .grow { flex: 1 }
 .x { border: 0; background: none; font-size: 24px; line-height: 1; min-width: 40px; min-height: 40px; border-radius: 8px; color: var(--soft) }
 .x:hover { background: var(--bg) }
 .badge { display: inline-block; font-size: 12px; font-weight: 700; padding: 2px 10px; border-radius: 99px }
@@ -193,9 +194,9 @@ body.composing #stage .node { cursor: copy }
 .badge.inf { border: 2px solid var(--c); color: var(--c) }
 .badge.browse { border: 2px dashed var(--soft); color: var(--soft) }
 .badge.root { background: var(--fire); color: #fff }
-p.desc { margin: -4px 0 12px; font-size: 15px; color: var(--ink); border-left: 3px solid var(--line); padding-left: 10px }
+p.desc { white-space: pre-line; margin: -4px 0 12px; font-size: 15px; color: var(--ink); border-left: 3px solid var(--line); padding-left: 10px }
 .formal { display: flex; gap: 8px; align-items: flex-start; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; margin: 0 0 12px }
-.formal code { flex: 1; font-size: 13px; overflow-wrap: anywhere }
+.formal code { flex: 1; font-size: 13px; overflow-wrap: anywhere; white-space: pre-wrap }
 .formal button { border: 0; background: none; color: var(--fire); font-weight: 600; font-size: 13px; padding: 0 4px; min-height: 28px }
 dl.facts { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; font-size: 14px; margin: 0 0 12px }
 dl.facts dt { color: var(--soft) }

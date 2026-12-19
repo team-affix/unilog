@@ -189,7 +189,10 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
   - **My package**, each **dependency** and each package you're **browsing**, down to single modules.
 - **Middle: a live graph of the statements.** Each theorem is a node, and each proof links to what it uses,
   with an arrow. The graph is force-directed and alive, as in Obsidian: nodes push each other apart, links
-  pull, and each package's theorems gather in a region of their own colour. Drag a node and its neighbours
+  pull, and theorems gather in regions by module. Regions nest by the module's dotted name: `Ethics.Kant`
+  and `Ethics.Core` are circles inside an `Ethics` circle, even when they come from different packages, and a
+  name part with a single module under it is folded into it (`Logic.Prelude` is one circle). A node's colour
+  says which package it comes from. Drag a node and its neighbours
   follow; drag the background to pan; scroll to zoom. Axioms are solid dots, inferences are rings marked ∴,
   and a node grows with how much uses it. Hovering shows the statement in words. Selecting one lights up what
   it rests on and what uses it, and fades the rest. Theorems outside the current scope that link into it are
@@ -209,18 +212,22 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
 
   Arguments carry a small "∴ 2 premises" mark. Selecting a card dims everything except what it rests on
   and what rests on it.
-- **Right: the selected statement.** The statement in words, its description, the stance buttons, what it
-  rests on and what it supports (each with your stance), any conflict it's in, and its **source**: that one
-  theorem's lines, with its file and line, to copy. **Edit** changes one of your own theorems (below).
+- **Right: the selected statement.** The statement in words and its description; then its **proposition**
+  and, for an inference, its **proof**, each in a box of its own as Unilog source, to read or copy (when the
+  file leaves the proposition out, the box shows what Unilog works out, and says so). Then the stance
+  buttons, what it rests on and what it supports (each with your stance), any conflict it's in, its module,
+  package and file, and **Copy source** for the whole theorem. **Edit** changes one of your own theorems
+  (below). A theorem in a dependency can't be changed, because its package is fixed by its CID; **Edit a
+  copy** starts a new theorem in your package from it instead.
 
 **Revival is not an editor of files.** It works one theorem at a time: there is no view of a whole file to
 type into. Anything beyond one theorem (reordering a file, comments between theorems, moving a module) is
 done in a text editor, and Revival picks the change up when the file is saved.
 
-**Descriptions.** The comment lines directly above a theorem, with no blank line between, are its
-description, shown under the statement and in its tooltip. New theorem and Edit write the description back
-as those comment lines. So a description is plain Unilog, readable in any editor, and needs nothing new in the
-language.
+**Descriptions.** The comment lines above a theorem, however many, back to the code before it (the previous
+theorem, or the imports), are its description; blank lines between them separate paragraphs. It is shown
+under the statement and in its tooltip. New theorem and Edit write the description back as those comment
+lines. So a description is plain Unilog, readable in any editor, and needs nothing new in the language.
 
 **How statements read.** Version 1 has no AI, so cards show the formula itself, made readable mechanically:
 `\X. lies X => wrong X` reads *"For every X: if lies X, then wrong X."* Only the logic is put into words
@@ -350,6 +357,8 @@ right from the open package, and pinned packages outside the tree float in a ban
                                      ⚠ 1 conflict
 ```
 
+- **Names.** A package has no name of its own: it is its CID. So Revival names a package by the modules it
+  holds (`Ethics.Kant`), with the start of its CID under it. The open package is named by its folder.
 - **Your tree.** The open package is the root, and every package it depends on is a node, with arrows from
   each package to what it depends on. Every node in the tree is believed. A node's size shows how many
   statements it holds, and a mark shows any conflict in it.

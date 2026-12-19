@@ -44,6 +44,15 @@
     return name === MINE ? localPath(file) : `deps/${cidOf(name)}/${localPath(file)}`;
   };
   const moduleOfPath = (f) => f.replace(/\.ul$/, '').split('/').join('.');
+  // A package has no name of its own, only its CID, so Revival names it by the modules it holds. (This page's
+  // sample data gives each package a short id, like "kant", but only to tie the sample together: it is never shown.)
+  const modulesOf = (name) => Object.keys(name === MINE ? state.files : byName.get(name).files).map(moduleOfPath).sort();
+  const titleOf = (name) => {
+    if (name === MINE) return MINE;
+    const ms = modulesOf(name);
+    return ms.length > 2 ? `${ms[0]} + ${ms.length - 1} more` : ms.join(', ');
+  };
+  const shortCid = (name) => (name === MINE ? 'not published' : `${cidOf(name).slice(0, 12)}…`);
   const colorOf = (name) => (name === MINE ? 'var(--fire)' : PALETTE[sample.packages.findIndex((p) => p.name === name) % PALETTE.length]);
 
   /** Loads a tree with Unilog: every module in every package of it is held, not only what is imported. */
@@ -70,9 +79,12 @@
     const start = d.line - 1;
     let end = start;
     while (end < lines.length - 1 && !lines[end].replace(/#.*/, '').includes(';')) end++;
+    // Its description: every comment line between the code above it (the previous theorem, or the imports) and
+    // the theorem itself, however many there are. Blank lines between comments separate paragraphs.
     let top = start;
-    while (top > 0 && /^\s*#/.test(lines[top - 1])) top--;
-    const desc = lines.slice(top, start).map((l) => l.replace(/^\s*# ?/, '')).join('\n');
+    while (top > 0 && (/^\s*#/.test(lines[top - 1]) || !lines[top - 1].trim())) top--;
+    while (top < start && !lines[top].trim()) top++;
+    const desc = lines.slice(top, start).map((l) => (l.trim() ? l.replace(/^\s*# ?/, '') : '')).join('\n').trim();
     const src = lines.slice(start, end + 1).join('\n');
     const code = src.replace(/#.*$/gm, '').trim();
     const m = /^([a-z0-9][\w']*)\s*(?::\s*([\s\S]*?))?\s*(?:=(?!>)\s*([\s\S]*?))?\s*;$/.exec(code);
@@ -174,17 +186,17 @@
       `<h3>This package</h3>` +
       mineMods.map((m) => `<button type="button" data-scope="module" data-name="${esc(m)}" class="${on('module', m)}">${dot(MINE)}${esc(m)} <span>${count((d) => d.module === m)}</span></button>`).join('') +
       `<h3>Dependencies</h3>` +
-      deps.map((n) => `<button type="button" data-scope="package" data-name="${esc(n)}" class="${on('package', n)}">${dot(n)}${esc(n)} <span>${count((d) => pkgOf(d) === n)}</span></button>`).join('') +
+      deps.map((n) => `<button type="button" data-scope="package" data-name="${esc(n)}" class="${on('package', n)}" title="${esc(cidOf(n))}">${dot(n)}${esc(titleOf(n))} <span>${count((d) => pkgOf(d) === n)}</span></button>`).join('') +
       `<h3>Pinned, outside the set</h3>` +
-      outside.map((n) => `<button type="button" data-scope="browse" data-name="${esc(n)}" class="browse${on('browse', n)}">${esc(n)} <span>browse</span></button>`).join('');
+      outside.map((n) => `<button type="button" data-scope="browse" data-name="${esc(n)}" class="browse${on('browse', n)}" title="${esc(cidOf(n))}">${esc(titleOf(n))} <span>browse</span></button>`).join('');
   }
 
   function scopeTitle() {
     const s = state.scope;
     if (s.kind === 'all') return ['Complete belief set', `Everything ${MINE} holds: its own theorems, and everything in the packages it depends on.`];
     if (s.kind === 'module') return [s.name, `A module of ${MINE}.`];
-    if (s.kind === 'package') return [s.name, `A dependency, so all of it is in the set. deps/${cidOf(s.name)}`];
-    return [s.name, 'Pinned on this computer but not a dependency: nothing here is in the set.'];
+    if (s.kind === 'package') return [titleOf(s.name), `A dependency, so all of it is in the set: deps/${cidOf(s.name)}`];
+    return [titleOf(s.name), `Pinned on this computer (${cidOf(s.name)}) but not a dependency: nothing here is in the set.`];
   }
 
   function renderHead() {
@@ -214,7 +226,7 @@
   // ---------- Theorems graph ----------
 
   const tgraph = new ForceGraph($('stage'), {
-    linkDistance: 34, charge: 320, anchor: 0.12, collide: 16, labelRoom: 30,
+    linkDistance: 34, charge: 320, anchor: 0.2, collide: 16, labelRoom: 30,
     renderNode(g, n, make) {
       const d = n.d;
       if (d.kind === 'axiom') make('circle', { class: 'body', r: n.r }, g);
@@ -230,6 +242,59 @@
 
   const radius = (d, L) => 9 + 2.4 * Math.sqrt((L.usedBy.get(d.key) || []).length);
 
+  /**
+   * A region for each module, nested by its dotted name: Ethics.Kant and Ethics.Core are circles inside an
+   * Ethics circle. A name part with a single module under it, and no theorems of its own, is folded into that
+   * module (Logic.Prelude is one circle). Returns the regions, and where each module's theorems gather.
+   */
+  function moduleRegions(decls, browse) {
+    const pkgOfModule = new Map(decls.map((d) => [d.module, pkgOf(d)]));
+    const root = { path: '', kids: new Map(), mod: false };
+    for (const m of pkgOfModule.keys()) {
+      let t = root;
+      m.split('.').forEach((part, i, parts) => {
+        if (!t.kids.has(part)) t.kids.set(part, { path: parts.slice(0, i + 1).join('.'), kids: new Map(), mod: false });
+        t = t.kids.get(part);
+      });
+      t.mod = true;
+    }
+    const fold = (t) => {
+      const kids = [...t.kids.values()].map(fold);
+      return !t.mod && kids.length === 1 && t.path ? kids[0] : { path: t.path, mod: t.mod, kids };
+    };
+    const top = fold(root).kids;
+    const modsUnder = (t) => [...(t.mod ? [t.path] : []), ...t.kids.flatMap(modsUnder)];
+    const groups = [];
+    const anchors = new Map();
+    const visit = (t, parent, x, y) => {
+      const pkgs = new Set(modsUnder(t).map((m) => pkgOfModule.get(m)));
+      const one = pkgs.size === 1 ? [...pkgs][0] : null;
+      const mine = one === MINE && !browse;
+      groups.push({
+        id: t.path, parent: parent?.path, label: (parent ? t.path.slice(parent.path.length + 1) : t.path) + (mine && !parent ? ' · this package' : ''),
+        style: `--c:${one ? colorOf(one) : 'var(--soft)'}`, cls: `${t.mod ? 'module' : 'ns'}${mine ? ' mine' : ''}`,
+      });
+      anchors.set(t.path, { x, y, s: 1 });
+      const n = t.kids.length;
+      const rr = n > 1 || t.mod ? 40 + 20 * n : 0;
+      t.kids.forEach((k, i) => {
+        const a = (i / n) * 2 * Math.PI - Math.PI / 2 + 0.3;
+        visit(k, t, x + rr * Math.cos(a) * 1.2, y + rr * Math.sin(a));
+      });
+    };
+    // This package's modules in the middle, the rest around them.
+    const isMine = (t) => !browse && modsUnder(t).every((m) => pkgOfModule.get(m) === MINE);
+    const centre = top.find(isMine) || (top.length === 1 ? top[0] : null);
+    const ring = top.filter((t) => t !== centre);
+    if (centre) visit(centre, null, 0, 0);
+    const R = ring.length ? 200 + 40 * ring.length : 0;
+    ring.forEach((t, i) => {
+      const a = (i / ring.length) * 2 * Math.PI - Math.PI / 2 + (centre ? 0.5 : 0);
+      visit(t, null, R * Math.cos(a) * 1.3, R * Math.sin(a));
+    });
+    return { groups, anchors };
+  }
+
   function renderGraph(fit = false) {
     const L = currentLoad();
     const browse = state.scope.kind === 'browse';
@@ -239,30 +304,21 @@
     const ghosts = new Set();
     for (const d of core) for (const k of [...d.uses, ...(L.usedBy.get(d.key) || [])]) if (!ids.has(k)) ghosts.add(k);
     const all = [...core, ...[...ghosts].map((k) => L.byKey.get(k)).filter(Boolean)];
-    const pkgs = [...new Set(all.map(pkgOf))].sort((a, b) => (a === MINE ? -1 : b === MINE ? 1 : L.names.indexOf(a) - L.names.indexOf(b)));
-    // Each package has a region: this package in the middle, the others around it.
-    const anchors = new Map();
-    const centre = pkgs.includes(MINE) && !browse ? MINE : pkgs.length === 1 ? pkgs[0] : null;
-    const ring = pkgs.filter((p) => p !== centre);
-    if (centre) anchors.set(centre, { x: 0, y: 0, s: 1 });
-    const R = ring.length ? 170 + 30 * ring.length : 0;
-    ring.forEach((p, i) => {
-      const a = (i / ring.length) * 2 * Math.PI - Math.PI / 2 + (centre ? 0.5 : 0);
-      anchors.set(p, { x: R * Math.cos(a) * 1.3, y: R * Math.sin(a), s: 1 });
-    });
+    const { groups, anchors } = moduleRegions(all, browse);
     const nodes = all.map((d) => {
       const ghost = ghosts.has(d.key);
       const p = pkgOf(d);
       return {
-        id: d.key, d, group: p, r: ghost ? 7 : radius(d, L), anchor: anchors.get(p), labelWidth: d.name.length * 7,
+        id: d.key, d, group: d.module, r: ghost ? 7 : radius(d, L), anchor: anchors.get(d.module), labelWidth: d.name.length * 7,
         cls: `t ${d.kind === 'axiom' ? 'ax' : 'inf'}${p === MINE && !browse ? ' mine' : ''}${ghost ? ' ghost' : ''}${browse ? ' outside' : ''}`,
         style: `--c:${colorOf(p)}`,
         aria: `${d.kind === 'axiom' ? 'Axiom' : 'Inference'} ${d.name}: ${d.prop}`,
       };
     });
     const links = [];
-    for (const n of nodes) for (const u of n.d.uses) links.push({ source: n.id, target: u });
-    const groups = pkgs.map((p) => ({ id: p, label: p === MINE && !browse ? `${MINE} · this package` : p, style: `--c:${colorOf(p)}`, cls: p === MINE ? 'mine' : '' }));
+    // Links across modules pull gently, so each module's theorems stay together in their region.
+    const moduleOf = new Map(all.map((d) => [d.key, d.module]));
+    for (const n of nodes) for (const u of n.d.uses) links.push({ source: n.id, target: u, strength: moduleOf.get(u) === n.d.module ? undefined : 0.03 });
     tgraph.setData(nodes, links, groups, { fit });
     highlightGraph();
   }
@@ -276,7 +332,7 @@
   function tip(n, e) {
     const t = $('tip');
     if (!n) { t.hidden = true; return; }
-    if (n.pkg) t.innerHTML = `<b>${esc(n.id)}</b><small>${n.count} theorems · ${esc(n.sub)}</small>`;
+    if (n.pkg) t.innerHTML = `<b>${esc(modulesOf(n.id).join(', '))}</b><small>${n.count} theorems · ${esc(n.status)} · ${esc(n.id === MINE ? 'not published' : cidOf(n.id))}</small>`;
     else {
       const d = n.d;
       t.innerHTML = `<b>${reading(d.prop)}</b>${d.desc ? `<p>${esc(d.desc)}</p>` : ''}<small>${d.kind === 'axiom' ? 'Axiom' : '∴ Inference'} · ${esc(d.key)}</small>` +
@@ -308,7 +364,7 @@
       order.map((m) => {
         const ds = groups.get(m);
         const pkg = pkgOf(ds[0]);
-        const where = pkg === MINE ? MINE : `${pkg} · ${browse ? 'pinned' : 'deps'}/${cidOf(pkg).slice(0, 14)}…`;
+        const where = pkg === MINE ? MINE : `${browse ? 'pinned' : 'deps'}/${shortCid(pkg)}`;
         return `<section class="mod"><div class="mod-head">${dot(pkg)}<b>${esc(m)}</b><span>${esc(where)}</span></div><div class="grid">` +
           ds.map((d) => card(d, browse, rel)).join('') + `</div></section>`;
       }).join('');
@@ -350,28 +406,35 @@
     const rests = d.restsOn.filter((k) => k !== d.key);
     const usedBy = L.usedBy.get(d.key) || [];
     const source = (d.desc ? `${d.desc.split('\n').map((l) => `# ${l}`.trimEnd()).join('\n')}\n` : '') + d.src;
+    const written = d.parts?.prop;
+    const proof = d.parts ? d.parts.proof : d.kind === 'inference' ? d.src : '';
+    const box = (label, code, note = '') => `<h3>${label}</h3><div class="formal"><code>${esc(code)}</code><button type="button" data-copy="${esc(code)}">Copy</button></div>${note}`;
     $('side').innerHTML =
       `<div class="side-head"><span class="badge ${browse ? 'browse' : d.kind === 'axiom' ? 'ax' : 'inf'}" style="--c:${colorOf(pkg)}">${browse ? 'Outside the set · ' : ''}${d.kind === 'axiom' ? 'Axiom' : '∴ Inference'}</span>` +
+      `<span class="grow"></span>${mine ? `<button type="button" class="ghost small" data-act="edit">Edit</button>` : ''}` +
       `<button type="button" class="x" data-act="close" aria-label="Close">×</button></div>` +
       `<h2>${reading(d.prop)}</h2>` +
       (d.desc ? `<p class="desc">${esc(d.desc)}</p>` : '') +
-      `<div class="formal"><code>${esc(d.prop)}</code><button type="button" data-copy="${esc(d.prop)}">Copy</button></div>` +
+      box('Proposition', written || d.prop, written ? '' : `<p class="note">Not written in the file: Unilog works it out from the proof.</p>`) +
+      (d.kind === 'inference' ? box('Proof', proof) : '') +
+      `<div class="btn-row">${mine ? `<button type="button" class="primary" data-act="edit">Edit theorem</button>` : ''}` +
+      `<button type="button" class="ghost" data-copy="${esc(source)}">Copy source</button>` +
+      (mine ? '' : `<button type="button" class="ghost" data-act="copy-in">Edit a copy in ${esc(MINE)}</button>`) + `</div>` +
+      (mine ? '' : `<p class="note">${browse ? 'It is in a package outside the set.' : 'It is in a dependency: a published package, fixed by its CID, so it can\'t be changed.'} <b>Edit a copy</b> starts a new theorem in ${esc(MINE)} from it.</p>`) +
+      `<h3>About</h3>` +
       `<dl class="facts"><dt>Name</dt><dd><code>${esc(d.name)}</code></dd><dt>Module</dt><dd>${esc(d.module)}</dd>` +
-      `<dt>Package</dt><dd>${dot(pkg)}${esc(pkg)}${mine ? ' (this package)' : ''}</dd><dt>File</dt><dd><code>${esc(relFile(d.file))}:${d.line}</code></dd></dl>` +
-      (mine ? `<div class="btn-row"><button type="button" class="primary" data-act="edit">Edit theorem</button></div>` : '') +
+      `<dt>Package</dt><dd>${dot(pkg)}${pkg === MINE ? `${esc(MINE)}${mine ? ' (this package)' : ''}` : `<code>${esc(shortCid(pkg))}</code>`}</dd><dt>File</dt><dd><code>${esc(relFile(d.file))}:${d.line}</code></dd></dl>` +
       (d.kind === 'axiom' ? `<p class="note">Stated without proof.${browse ? '' : ' It is in the set because its package is.'}</p>` :
         `<h3>Rests on ${rests.length} axiom${rests.length === 1 ? '' : 's'}</h3><ul class="links">${rests.map(link).join('')}</ul>`) +
       `<h3>Used by ${usedBy.length}</h3>` + (usedBy.length ? `<ul class="links">${usedBy.map(link).join('')}</ul>` : `<p class="note">Nothing uses it yet.</p>`) +
-      `<h3>Source</h3><pre class="src">${esc(source)}</pre>` +
-      `<div class="btn-row"><button type="button" class="ghost" data-copy="${esc(source)}">Copy source</button></div>` +
-      (mine || browse ? '' : `<p class="note">It is in a dependency, someone's published package, so Revival doesn't edit it.</p>`);
+      '';
   }
 
   // ---------- Writing a theorem: new, or editing one ----------
 
   const fileOfModule = (mod) => Object.keys(state.files).find((f) => moduleOfPath(f) === mod);
 
-  function openForm(mode) {
+  function openForm(mode, from) {
     const d = mode === 'edit' ? state.loaded.byKey.get(state.sel) : null;
     if (mode === 'edit' && !d?.parts) {
       alert('This theorem shares its lines with another, so Revival cannot edit it on its own. Edit the file in a text editor.');
@@ -411,6 +474,13 @@
       $('f-prop').value = d.parts.prop;
       $('f-proof').value = d.parts.proof;
       $('f-desc').value = d.desc;
+    }
+    if (from) {
+      // A copy of a theorem from another package, to change here. Its proof may need that module imported.
+      $('f-name').value = state.loaded.byKey.has(`${formModule()}.${from.name}`) ? `my_${from.name}` : from.name;
+      $('f-prop').value = from.parts?.prop || from.prop;
+      $('f-proof').value = from.parts?.proof || '';
+      $('f-desc').value = from.desc;
     }
     $('form').addEventListener('input', checkForm);
     $('form').addEventListener('submit', (e) => { e.preventDefault(); saveForm(); });
@@ -639,7 +709,7 @@
     renderNode(g, n, make) {
       make('circle', { class: 'body', r: n.r }, g);
       make('text', { class: 'count', y: 5 }, g).textContent = n.count;
-      make('text', { class: 'label', y: n.r + 18 }, g).textContent = n.id;
+      make('text', { class: 'label', y: n.r + 18 }, g).textContent = n.title;
       make('text', { class: 'sub', y: n.r + 34 }, g).textContent = n.sub;
     },
     onClick: (id) => { if (id) { state.pkgSel = id; renderPkgSide(); pgraph.highlight(id, pkgRelated(id)); } },
@@ -667,12 +737,13 @@
       const dp = inTree ? depth.get(n) : Math.max(0, ...depsOf(n).map((c) => depth.get(c) ?? 1)) - 0.5;
       const count = pkgCount(n);
       return {
-        id: n, pkg: true, count, r: 20 + 3.2 * Math.sqrt(count), labelWidth: n.length * 8.5,
+        id: n, pkg: true, count, r: 20 + 3.2 * Math.sqrt(count), title: titleOf(n), labelWidth: titleOf(n).length * 8.5,
         anchor: { x: dp * 210, y: inTree ? 60 : -230, sx: 1, sy: inTree ? 0.35 : 1.5 },
-        sub: n === MINE ? 'this package' : inTree ? 'in the set' : 'pinned, outside',
+        sub: n === MINE ? 'this package' : shortCid(n),
+        status: n === MINE ? 'this package' : inTree ? 'a dependency, in the set' : 'pinned, outside the set',
         cls: `p ${n === MINE ? 'root' : inTree ? 'tree' : 'pin'}`,
         style: `--c:${colorOf(n)}`,
-        aria: `${n}, ${n === MINE ? 'this package' : inTree ? 'a dependency' : 'pinned, not a dependency'}`,
+        aria: `${titleOf(n)}, ${n === MINE ? 'this package' : inTree ? 'a dependency' : 'pinned, not a dependency'}`,
       };
     });
     const links = [];
@@ -691,12 +762,13 @@
     const ax = decls.filter((d) => d.kind === 'axiom').length;
     const status = n === MINE ? ['root', 'This package'] : inTree ? ['tree', 'A dependency: in the set'] : ['browse', 'Pinned, outside the set'];
     $('pside').innerHTML =
-      `<span class="badge ${status[0]}" style="--c:${colorOf(n)}">${status[1]}</span><h2>${esc(n)}</h2>` +
+      `<span class="badge ${status[0]}" style="--c:${colorOf(n)}">${status[1]}</span><h2>${esc(n === MINE ? MINE : modulesOf(n).join(', '))}</h2>` +
       `<dl class="facts">${n === MINE ? `<dt>Namespace</dt><dd>${esc(sample.mine.namespace)}</dd><dt>CID</dt><dd>not published yet</dd>` : `<dt>CID</dt><dd><code>${esc(cidOf(n))}</code></dd>`}` +
       `<dt>Axioms</dt><dd>${ax}</dd><dt>Inferences</dt><dd>${decls.length - ax}</dd>` +
       `<dt>Modules</dt><dd>${mods.map(esc).join(', ') || 'none'}</dd>` +
-      `<dt>Depends on</dt><dd>${depsOf(n).map(esc).join(', ') || 'nothing'}</dd>` +
-      (inTree && n !== MINE ? `<dt>Used by</dt><dd>${users.map(esc).join(', ')}</dd>` : '') + `</dl>` +
+      `<dt>Depends on</dt><dd>${depsOf(n).map((m) => esc(titleOf(m))).join('; ') || 'nothing'}</dd>` +
+      (inTree && n !== MINE ? `<dt>Used by</dt><dd>${users.map((m) => esc(titleOf(m))).join('; ')}</dd>` : '') + `</dl>` +
+      (n === MINE ? '' : `<p class="note">A package has no name, only its CID. Revival names it by the modules it holds.</p>`) +
       `<div class="btn-row"><button type="button" class="primary" data-act="show-pkg" data-pkg="${esc(n)}">Show its theorems</button>` +
       (n !== MINE ? `<button type="button" class="ghost" data-copy="${esc(cidOf(n))}">Copy CID</button>` : '') + `</div>` +
       (inTree || n === MINE ? '' : `<p class="note">Adding it as a dependency, which would put all of it in the set, comes in a later step.</p>`);
@@ -790,6 +862,7 @@
     const a = el.dataset.act;
     if (a === 'new') openForm('new');
     if (a === 'edit') openForm('edit');
+    if (a === 'copy-in') openForm('new', currentLoad().byKey.get(state.sel));
     if (a === 'cancel') closeForm();
     if (a === 'delete') deleteTheorem(el);
     if (a === 'close') select(null);

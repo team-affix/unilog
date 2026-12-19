@@ -77,6 +77,7 @@
       }
       this.nodes = nodes;
       this.groups = groups;
+      this.groupById = new Map(groups.map((g) => [g.id, g]));
       this.build();
       if (fit) { this.autoFit = true; this.focusId = null; }
       this.reheat(added === nodes.length ? 1 : added ? 0.5 : 0.08);
@@ -86,7 +87,15 @@
       this.hullLayer.textContent = '';
       this.linkLayer.textContent = '';
       this.nodeLayer.textContent = '';
+      // Outer groups first, so the circles inside them are drawn on top.
+      const depth = (g) => (g.parent && this.groupById.get(g.parent) ? 1 + depth(this.groupById.get(g.parent)) : 0);
+      for (const g of this.groups) g.depth = depth(g);
+      const within = (g, a) => g === a || (g.parent != null && within(this.groupById.get(g.parent) || {}, a));
       for (const g of this.groups) {
+        g.members = this.nodes.filter((n) => { const ng = this.groupById.get(n.group); return ng && within(ng, g); });
+        g.lineage = this.groups.filter((a) => within(g, a) || within(a, g));
+      }
+      for (const g of [...this.groups].sort((a, b) => a.depth - b.depth)) {
         g.el = make('g', { class: `hull ${g.cls || ''}`, style: g.style || '' }, this.hullLayer);
         g.circle = make('circle', {}, g.el);
         g.text = make('text', { 'text-anchor': 'middle' }, g.el);
@@ -167,6 +176,22 @@
           q.vx += dx * f; q.vy += dy * f;
         }
       }
+      // Regions that aren't nested in one another keep apart: each pushes the other's theorems away.
+      if (this.groups.length > 1) {
+        const hs = this.hulls();
+        for (let i = 0; i < hs.length; i++) {
+          for (let j = i + 1; j < hs.length; j++) {
+            const p = hs[i], q = hs[j];
+            if (p.g.lineage.includes(q.g)) continue;
+            const dx = q.cx - p.cx, dy = q.cy - p.cy, d = Math.hypot(dx, dy) || 1;
+            const over = p.R + q.R + 24 - d;
+            if (over <= 0) continue;
+            const f = (over / d) * a * 0.25;
+            for (const n of p.g.members) { n.vx -= dx * f; n.vy -= dy * f; }
+            for (const n of q.g.members) { n.vx += dx * f; n.vy += dy * f; }
+          }
+        }
+      }
       for (const n of ns) {
         if (n.fx != null) { n.x = n.fx; n.y = n.fy; n.vx = n.vy = 0; continue; }
         n.vx *= 0.6; n.vy *= 0.6;
@@ -222,16 +247,24 @@
       else this.start();
     }
 
-    /** Each group's region: a circle round its nodes. */
+    /**
+     * Each group's region: a circle round its own nodes and round the circles of the groups inside it
+     * (a group's `parent`), so groups nest.
+     */
     hulls() {
-      const out = [];
-      for (const g of this.groups) {
-        const ms = this.nodes.filter((n) => n.group === g.id);
-        if (!ms.length) continue;
-        const cx = ms.reduce((a, n) => a + n.x, 0) / ms.length, cy = ms.reduce((a, n) => a + n.y, 0) / ms.length;
-        out.push({ g, cx, cy, R: Math.max(...ms.map((n) => Math.hypot(n.x - cx, n.y - cy) + n.r)) + 26 });
+      const out = new Map();
+      for (const g of [...this.groups].sort((a, b) => b.depth - a.depth)) {
+        const items = this.nodes.filter((n) => n.group === g.id).map((n) => ({ x: n.x, y: n.y, r: n.r }));
+        const inner = this.groups.filter((c) => c.parent === g.id && out.has(c.id)).map((c) => out.get(c.id));
+        for (const h of inner) items.push({ x: h.cx, y: h.cy, r: h.R + 18 });
+        if (!items.length) continue;
+        const w = items.map((i) => i.r * i.r);
+        const sw = w.reduce((a, b) => a + b, 0);
+        const cx = items.reduce((a, i, k) => a + i.x * w[k], 0) / sw, cy = items.reduce((a, i, k) => a + i.y * w[k], 0) / sw;
+        const R = Math.max(...items.map((i) => Math.hypot(i.x - cx, i.y - cy) + i.r)) + (inner.length ? 8 : 26);
+        out.set(g.id, { g, cx, cy, R });
       }
-      return out;
+      return [...out.values()];
     }
 
     draw() {
