@@ -196,7 +196,12 @@ Revival has two views, switched at the top of the window: **Beliefs**, the state
   panel (its package and file, what it imports and what imports it, its theorems, and **Show only this
   module**). Clicking a name part like `Ethics` shows the modules under it, which can come from several
   packages: a package can hold several modules, and modules that share a name part can come from different
-  packages. Drag a node and its neighbours
+  packages. **+ New module**, under this package's modules in the left column, adds a module: a name
+  (letters, digits, `_` and `'`, with dots between parts; it should start with the package's own name part,
+  so that it can't clash with another package's modules) and an optional description. Revival creates the
+  file the name maps to (`Heron7f3a.Critiques` → `Heron7f3a/Critiques.ul`), with the description as a
+  comment at its top, and Unilog checks it. Modules are added only to the root package: a dependency is what
+  someone else published. Drag a node and its neighbours
   follow; drag the background to pan; scroll to zoom. Axioms are solid dots, inferences are rings marked ∴,
   and a node grows with how much uses it. Hovering shows the statement in words. Selecting one lights up what
   it rests on and what uses it, and fades the rest. Theorems outside the current scope that link into it are

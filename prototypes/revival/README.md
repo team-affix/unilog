@@ -40,6 +40,8 @@ step.
 - **+ New theorem** opens beside the graph, not over it. Click theorems in the graph to put their names in the
   proof. Try the name `not_permitted`, then click `wrong_excludes_permitted` and `lie_is_wrong`: Revival offers
   to import `Ethics.Core`, and then offers to fill in the proposition Unilog works out from the proof.
+- **+ New module**, in the left column: name it (say `Heron7f3a.Critiques`), describe it if you like, and it
+  appears with no theorems yet. **+ New theorem here**, in its panel, starts a theorem in it.
 - Search for `lying`, for the symbol `lies`, or for the pattern `wrong X`.
 - **Cards** shows the same theorems as cards.
 - **Packages**: the dependency graph, with pinned packages outside the tree around it. Drag those too.

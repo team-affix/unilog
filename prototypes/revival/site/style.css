@@ -85,6 +85,7 @@ code, textarea, input { font-family: var(--mono) }
 #scopes button span { margin-left: auto; padding-left: 8px; color: var(--soft); font-size: 13px }
 #scopes button.on { background: var(--panel); font-weight: 600 }
 #scopes button.browse { color: var(--soft) }
+#scopes button.add { color: var(--fire); font-weight: 600; font-size: 14px }
 
 #canvas, #pcanvas { display: flex; flex-direction: column; min-height: 0; position: relative }
 .canvas-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 14px max(16px, 2vw) 6px }

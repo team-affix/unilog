@@ -179,13 +179,14 @@
     const count = (f) => L.decls.filter(f).length;
     const s = state.scope;
     const on = (k, n) => (s.kind === k && (n === undefined || s.name === n) ? ' on' : '');
-    const mineMods = [...new Set(L.decls.filter((d) => pkgOf(d) === MINE).map((d) => d.module))];
+    const mineMods = Object.keys(state.files).map(moduleOfPath).sort();
     const deps = L.names.filter((n) => n !== MINE);
     const outside = sample.packages.map((p) => p.name).filter((n) => !L.names.includes(n));
     $('scopes').innerHTML =
       `<button type="button" data-scope="all" class="${on('all')}">Complete belief set <span>${L.decls.length}</span></button>` +
       `<h3>This package</h3>` +
       mineMods.map((m) => `<button type="button" data-scope="module" data-name="${esc(m)}" class="${on('module', m)}">${dot(MINE)}${esc(m)} <span>${count((d) => d.module === m)}</span></button>`).join('') +
+      `<button type="button" class="add" data-act="new-module">+ New module</button>` +
       `<h3>Dependencies</h3>` +
       deps.map((n) => `<button type="button" data-scope="package" data-name="${esc(n)}" class="${on('package', n)}" title="${esc(cidOf(n))}">${dot(n)}${esc(titleOf(n))} <span>${count((d) => pkgOf(d) === n)}</span></button>`).join('') +
       `<h3>Pinned, outside the set</h3>` +
@@ -357,7 +358,7 @@
     else {
       const d = n.d;
       t.innerHTML = `<b>${reading(d.prop)}</b>${d.desc ? `<p>${esc(d.desc)}</p>` : ''}<small>${d.kind === 'axiom' ? 'Axiom' : '∴ Inference'} · ${esc(d.key)}</small>` +
-        (state.form ? `<em>Click to use it in the proof</em>` : '');
+        (state.form && state.form.mode !== 'module' ? `<em>Click to use it in the proof</em>` : '');
     }
     t.hidden = false;
     let x = e.clientX, y = e.clientY;
@@ -417,15 +418,17 @@
     const decls = L.decls.filter((d) => underModule(d, m));
     const mods = [...new Set(decls.map((d) => d.module))].sort();
     const own = decls.filter((d) => d.module === m);
-    const isModule = own.length > 0 || mods.length === 1 && mods[0] === m;
-    const pkgs = [...new Set(decls.map(pkgOf))];
+    const mineFile = state.scope.kind !== 'browse' && fileOfModule(m);
+    const isModule = own.length > 0 || (mods.length === 1 && mods[0] === m) || !!mineFile;
+    const pkgs = decls.length ? [...new Set(decls.map(pkgOf))] : [MINE];
     const ax = decls.filter((d) => d.kind === 'axiom').length;
     const pkgLine = (p) => `${dot(p)}${p === MINE ? `${esc(MINE)} (this package)` : `<code>${esc(shortCid(p))}</code>`}`;
     const link = (d) => `<li><button type="button" data-key="${esc(d.key)}">${dot(pkgOf(d))}<span>${reading(d.prop)}<small>${esc(d.name)}${d.kind === 'axiom' ? '' : ' · ∴'}</small></span></button></li>`;
     let body = '';
     if (isModule) {
       const d0 = own[0] || decls[0];
-      const text = L.files[d0.file];
+      const file = d0 ? d0.file : `${base(MINE)}/${mineFile}`;
+      const text = L.files[file];
       const lines = text.split('\n');
       const head = [];
       for (const l of lines) { if (/^\s*#/.test(l)) head.push(l.replace(/^\s*# ?/, '')); else if (l.trim()) break; else if (head.length) head.push(''); }
@@ -437,7 +440,7 @@
       const modBtn = (x) => `<button type="button" class="chip" data-module="${esc(x)}">${esc(x)}</button>`;
       body =
         (about && about !== firstDesc ? `<p class="desc">${esc(about)}</p>` : '') +
-        `<dl class="facts"><dt>Package</dt><dd>${pkgs.map(pkgLine).join('<br>')}</dd><dt>File</dt><dd><code>${esc(relFile(d0.file))}</code></dd>` +
+        `<dl class="facts"><dt>Package</dt><dd>${pkgs.map(pkgLine).join('<br>')}</dd><dt>File</dt><dd><code>${esc(relFile(file))}</code></dd>` +
         `<dt>Axioms</dt><dd>${ax}</dd><dt>Inferences</dt><dd>${decls.length - ax}</dd></dl>` +
         `<h3>Imports</h3>${imports.length ? `<div class="chips">${imports.map(modBtn).join('')}</div>` : '<p class="note">Nothing.</p>'}` +
         `<h3>Imported by</h3>${importedBy.length ? `<div class="chips">${importedBy.map(modBtn).join('')}</div>` : '<p class="note">No module in what is loaded.</p>'}`;
@@ -455,6 +458,73 @@
       `<div class="btn-row">${state.scope.kind === 'module' && state.scope.name === m ? '' : `<button type="button" class="primary" data-act="scope-module" data-name="${esc(m)}">Show only ${isModule ? 'this module' : 'these modules'}</button>`}` +
       (mineModule ? `<button type="button" class="ghost" data-act="new-in" data-name="${esc(m)}">+ New theorem here</button>` : '') + `</div>` +
       `<h3>${decls.length} theorem${decls.length === 1 ? '' : 's'}</h3><ul class="links">${decls.map(link).join('')}</ul>`;
+  }
+
+  // ---------- New module ----------
+
+  /** Adding a module to this package: a new file, named by its module name, with an optional description. */
+  function openModuleForm() {
+    state.form = { mode: 'module' };
+    if (state.view !== 'beliefs') setView('beliefs');
+    const ns = sample.mine.namespace;
+    $('side').innerHTML = `<form id="form" autocomplete="off" spellcheck="false">
+      <div class="side-head"><h2>New module</h2><button type="button" class="x" data-act="cancel" aria-label="Close">×</button></div>
+      <p class="tipline">A module is one Unilog file in this package. Theorems go in modules, and a module can import others.</p>
+      <label for="m-name">Name</label>
+      <input id="m-name" value="${esc(ns)}.">
+      <p class="reading" id="m-file"></p>
+      <label for="m-desc">Description <span>optional, kept as a comment at the top of the file</span></label>
+      <textarea id="m-desc" rows="3" placeholder="What this module is for"></textarea>
+      <p class="status" id="m-status" aria-live="polite"></p>
+      <div class="actions"><button type="button" class="ghost" data-act="cancel">Cancel</button>
+        <button type="submit" class="primary" id="m-add" disabled>Add module</button></div>
+    </form>`;
+    $('form').addEventListener('input', checkModuleForm);
+    $('form').addEventListener('submit', (e) => { e.preventDefault(); addModule(); });
+    document.body.classList.add('composing');
+    checkModuleForm();
+    const i = $('m-name');
+    i.focus();
+    i.selectionStart = i.selectionEnd = i.value.length;
+  }
+
+  let moduleDraft = null;
+  function checkModuleForm() {
+    const name = $('m-name').value.trim();
+    const ns = sample.mine.namespace;
+    const st = $('m-status');
+    const set = (cls, text) => { st.className = `status ${cls}`; st.textContent = text; };
+    moduleDraft = null;
+    $('m-add').disabled = true;
+    const parts = name.split('.');
+    const file = `${parts.join('/')}.ul`;
+    $('m-file').textContent = parts.every((p) => p) ? `File: ${file}` : '';
+    if (!name || name === `${ns}.`) return set('', `Give it a name, such as ${ns}.Stances.`);
+    const bad = parts.find((p) => !/^[A-Za-z0-9_']+$/.test(p));
+    if (bad !== undefined) return set('bad', bad ? `'${bad}' can't be part of a module name: use letters, digits, _ and ', with dots between parts.` : 'A module name has no empty parts: no dot at the start or end, and no two dots together.');
+    const taken = Object.keys(state.files).includes(file) || state.loaded.decls.some((d) => d.module === name);
+    if (taken) return set('bad', `There is already a module ${name}.`);
+    const desc = $('m-desc').value.trim();
+    const text = desc ? `${desc.split('\n').map((l) => `# ${l.trim()}`.trimEnd()).join('\n')}\n` : '';
+    const L = check(file, text);
+    if (L.problems.length) return set('bad', clean(L.problems[0].message));
+    moduleDraft = { name, file, text };
+    $('m-add').disabled = false;
+    set('ok', parts[0] === ns ? 'Ready.' : `Ready. Modules in this package usually start with ${ns}, so that their names can't clash with modules in other packages.`);
+  }
+
+  function addModule() {
+    if (!moduleDraft) return;
+    const { name, file, text } = moduleDraft;
+    state.files[file] = text;
+    persist();
+    reload();
+    state.form = null;
+    moduleDraft = null;
+    document.body.classList.remove('composing');
+    state.sel = null;
+    state.modSel = name;
+    render();
   }
 
   // ---------- Side panel: a theorem ----------
@@ -730,6 +800,7 @@
   /** A click on a theorem: while writing one, it puts the name in the proof; otherwise it selects it. */
   function pick(key) {
     if (!state.form) return select(key);
+    if (state.form.mode === 'module') return;
     const d = currentLoad().byKey.get(key);
     if (!d) return;
     const f = $('f-proof');
@@ -947,6 +1018,8 @@
     if (a === 'delete') deleteTheorem(el);
     if (a === 'close') { state.modSel = null; select(null); }
     if (a === 'scope-module') { state.scope = { kind: 'module', name: el.dataset.name }; render(true); }
+    if (a === 'new-module') openModuleForm();
+    if (a === 'add-module') addModule();
     if (a === 'new-in') {
       openForm('new');
       $('f-module').value = el.dataset.name;
@@ -1006,7 +1079,7 @@
   });
   document.addEventListener('keydown', (e) => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('q').focus(); }
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && state.form) { e.preventDefault(); saveForm(); }
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's' && state.form) { e.preventDefault(); if (state.form.mode === 'module') addModule(); else saveForm(); }
     if (e.key === 'Escape') { $('results').hidden = true; $('tip').hidden = true; }
   });
   $('v-beliefs').addEventListener('click', () => setView('beliefs'));
