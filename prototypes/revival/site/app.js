@@ -182,6 +182,12 @@
       }
       case 'imp': {
         if (isFalse(e.to)) return `<span class="kw">not</span> ${wrap(e.from)}`;
+        // A => B => ... => false: these can't all be true, whichever comes last.
+        const all = [];
+        let f = e;
+        while (f.k === 'imp') { all.push(f.from); f = f.to; }
+        if (isFalse(f) && all.length === 2) return `<span class="kw">not both</span> ${wrap(all[0])} <span class="kw">and</span> ${wrap(all[1])}`;
+        if (isFalse(f)) return `<span class="kw">not all of</span>: ${all.map(wrap).join('; ')}`;
         const premises = [];
         let c = e;
         while (c.k === 'imp' && !isFalse(c.to)) { premises.push(c.from); c = c.to; }
@@ -750,27 +756,24 @@
 
   /** On a contradiction: what keeping a refutation of it in each of the person's open packages would say. */
   function refuteSection(d, S, rests, targets) {
+    const R = refutation(d, S);
     const intro = `<p class="note contra-note">This set proves <b>false</b>, so the ${rests.length} axiom${rests.length === 1 ? '' : 's'} it rests on can't all be true together. ` +
-      `Another open belief set can keep that as a theorem of its own: the beliefs it doesn't hold become the premises, and it proves that they lead to false. It needs no dependency on this package.</p>`;
+      `Any belief set can keep that as one theorem: <i>if all of these, then false</i>. It is true by logic alone, so keeping it believes none of them, and needs no import or dependency.</p>`;
+    const premises = `<ol class="premises">${R.hyps.map((k) => `<li>${reading(S.byKey.get(k).prop)}<small>${esc(k)}</small></li>`).join('')}</ol>`;
     const others = targets.filter((t) => t !== MINE);
-    if (!others.length) return intro + `<p class="note">Open another package folder beside this one to keep a refutation there.</p>`;
-    return intro + others.map((t) => {
-      const R = refutation(d, S, loadOf(t));
-      if (!R.hyps.length) return `<p class="note"><b>${esc(titleOf(t))}</b> holds every belief this rests on, so it proves false too.</p>`;
-      return `<div class="refute"><span>Kept in ${esc(titleOf(t))}, it would say:</span><b>${reading(R.prop)}</b>` +
-        `<button type="button" class="primary small" data-act="refute" data-ws="${esc(t)}">Keep the refutation in ${esc(titleOf(t))}</button></div>`;
-    }).join('');
+    const buttons = others.map((t) => `<button type="button" class="primary small" data-act="refute" data-ws="${esc(t)}">Keep it in ${esc(titleOf(t))}</button>`).join('');
+    return intro + `<div class="refute"><span>These can't all be true:</span>${premises}` +
+      (others.length ? `<div class="btn-row">${buttons}</div>` : `<p class="note">Open another package folder beside this one to keep it there.</p>`) + `</div>`;
   }
 
   /**
-   * A contradiction found in belief set S, as a theorem for belief set T: the axioms it rests on that T doesn't hold
-   * become premises (assumptions), and so do the inferences T doesn't hold, written out in full down to those axioms.
-   * What T holds is used by name. The result proves "(A1) => ... => (An) => false": constructively, that A1..An
-   * can't all hold, given what T believes. With one premise, that is "not A1".
+   * A contradiction as one theorem that rests on nothing: every axiom the contradiction rests on becomes a premise
+   * (an assumption), and every inference it goes through is written out in full, down to those axioms. It proves
+   * "(A1) => ... => (An) => false": constructively, that A1..An can't all be true. It is true by logic alone, so
+   * keeping it adopts none of the Ai, and it needs no import. With one premise, it is "not A1".
    */
-  function refutation(d, S, T) {
+  function refutation(d, S) {
     const hyps = new Map(); // key -> the assumption's name
-    const used = new Set(); // keys T holds, used by name
     const params = new Set();
     const conv = (p) => {
       if (p.k === 'use') return expand(p.key);
@@ -780,7 +783,6 @@
       return { k: 'lam', param: p.param, body: conv(p.body) };
     };
     const expand = (key) => {
-      if (T.byKey.has(key)) { used.add(key); return { k: 'g', key }; }
       const x = S.byKey.get(key);
       if (x.kind === 'axiom' || !x.proof) { hyps.set(key, null); return { k: 'h', key }; }
       return conv(x.proof);
@@ -792,13 +794,12 @@
       while (params.has(n) || [...hyps.values()].includes(n)) n += "'";
       hyps.set(key, n);
     }
-    const pr = (n, tm) => {
-      if (n.k === 'g') { const x = T.byKey.get(n.key); return x.module === tm || T.decls.filter((y) => y.name === x.name).length === 1 ? x.name : n.key; }
+    const pr = (n) => {
       if (n.k === 'h') return hyps.get(n.key);
       if (n.k === 'var') return n.name;
-      if (n.k === 'lam') { const ps = []; let b = n; while (b.k === 'lam') { ps.push(b.param); b = b.body; } return `\\${ps.join(' ')}. ${pr(b, tm)}`; }
-      const fn = n.fn.k === 'lam' ? `(${pr(n.fn, tm)})` : pr(n.fn, tm);
-      const arg = n.arg.k === 'app' || n.arg.k === 'lam' ? `(${pr(n.arg, tm)})` : pr(n.arg, tm);
+      if (n.k === 'lam') { const ps = []; let b = n; while (b.k === 'lam') { ps.push(b.param); b = b.body; } return `\\${ps.join(' ')}. ${pr(b)}`; }
+      const fn = n.fn.k === 'lam' ? `(${pr(n.fn)})` : pr(n.fn);
+      const arg = n.arg.k === 'app' || n.arg.k === 'lam' ? `(${pr(n.arg)})` : pr(n.arg);
       return `${fn} ${arg}`;
     };
     const keys = [...hyps.keys()];
@@ -806,35 +807,26 @@
     return {
       hyps: keys,
       prop: [...keys.map(premise), 'false'].join(' => '),
-      proof: (tm) => (keys.length ? `\\${keys.map((k) => hyps.get(k)).join(' ')}. ` : '') + pr(body, tm),
-      modules: [...new Set([...used].map((k) => T.byKey.get(k).module))],
+      proof: (keys.length ? `\\${keys.map((k) => hyps.get(k)).join(' ')}. ` : '') + pr(body),
     };
   }
 
-  /** Keeps a refutation of the selected contradiction in package t: opens New theorem there, filled in. */
+  /** Keeps a refutation of the selected contradiction in belief set t: opens New theorem there, filled in. */
   function keepRefutation(t) {
     const S = currentLoad(), src = MINE;
     const d = S.byKey.get(state.sel);
-    const T = loadOf(t);
-    const R = refutation(d, S, T);
+    const R = refutation(d, S);
     activate(t);
     render();
     const mods = modulesOf(t);
     const tm = mods.includes(state.lastModule) ? state.lastModule : mods[0];
-    // What the proof uses by name has to be imported where it is written.
-    const file = fileOfModule(tm);
-    const missing = R.modules.filter((m) => m !== tm && !importsOf(state.files[file]).includes(m));
-    if (missing.length) {
-      const text = missing.reduce(withImport, state.files[file]);
-      if (!check(file, text).problems.length) { state.files[file] = text; persist(); reload(); }
-    }
-    const names = R.hyps.map((k) => S.byKey.get(k).name);
     const pkgs = [...new Set(R.hyps.map((k) => pkgOf(S.byKey.get(k))))].map((p) => isLocal(p) ? p : `${modulesOf(p).join(', ')} (${cidOf(p)})`);
-    const one = names.length === 1;
-    const name = one ? `not_${names[0]}` : `${d.name}_refuted`;
-    const desc = `Refutes ${pkgs.join(' and ')}. Taken with what ${titleOf(t)} believes, ${one ? `its belief ${names[0]} leads` : `its beliefs ${names.join(', ')} together lead`} to a contradiction: ${d.key}, found in ${titleOf(src)}.`;
-    openForm('new', { name, parts: { prop: R.prop, proof: R.proof(tm) }, prop: R.prop, desc }, tm);
-    if (missing.length) $('f-status').insertAdjacentHTML('afterbegin', `<span class="done">Added ${missing.map((m) => `<code>import ${esc(m)};</code>`).join(' ')} to ${esc(tm)}.</span>\n`);
+    const one = R.hyps.length === 1;
+    const name = one ? `not_${S.byKey.get(R.hyps[0]).name}` : `${d.name}_refuted`;
+    const desc = one
+      ? `${S.byKey.get(R.hyps[0]).key}, from ${pkgs[0]}, is false: on its own it proves false (${d.key}, in ${titleOf(src)}).`
+      : `These ${R.hyps.length} beliefs can't all be true: together they prove false (${d.key}, in ${titleOf(src)}). They come from ${pkgs.join(', ')}.`;
+    openForm('new', { name, parts: { prop: R.prop, proof: R.proof }, prop: R.prop, desc }, tm);
   }
 
   // ---------- Writing a theorem: new, or editing one ----------
@@ -987,6 +979,7 @@
       symbols(d.prop);
     }
     if (d.kind === 'axiom') set('ok', 'Unilog: an axiom. It has no proof, so it is held without argument.');
+    else if (!d.restsOn.length) set('ok', 'Unilog: an inference that rests on no axioms. It is true by logic alone, whatever anyone believes.');
     else set('ok', `Unilog: an inference. The proof checks, and it rests on ${d.restsOn.length} axiom${d.restsOn.length === 1 ? '' : 's'}: ${d.restsOn.join(', ')}.`);
   }
 

@@ -367,37 +367,40 @@ with **inferences**: an inference makes explicit what the set already holds, so 
 believes. (An axiom would add a belief. Revival doesn't stop you, since it doesn't know whose set is whose, and
 the refutation stays honest anyway: an axiom the other set doesn't hold becomes one of its premises.)
 
-A theorem that proves `false` is a contradiction, drawn red with ⊥. In someone else's set it means their
-beliefs, perhaps together with ones you share, can't all be true. Your package can record that without
-depending on theirs, which would put all of their beliefs in your set.
+A theorem that proves `false` is a contradiction, drawn red with ⊥. It means the beliefs it rests on can't all
+be true together. Another set can record that without believing any of them, and without depending on the
+package they come from.
 
-On a contradiction, the panel offers **Keep the refutation in** each of your open packages. Revival builds the
-theorem from the contradiction's proof, mechanically:
+On a contradiction, the panel lists the axioms it rests on, under *These can't all be true*, and offers **Keep it
+in** each other open set. Revival builds one theorem from the contradiction's proof, mechanically:
 
-- what your set holds is used by name, and imported where it is written;
-- each axiom it rests on that your set doesn't hold becomes a premise, an assumption of the proof;
-- each inference your set doesn't hold is written out in full, down to those axioms.
+- each axiom the contradiction rests on becomes a premise, an assumption of the proof;
+- each inference it goes through is written out in full, down to those axioms.
 
-The result proves *if A1 and … and An, then false*: that A1…An can't all be true, given what you believe. With
-one premise that is *not A1*. This is constructive: it is not a proof of "the opposite" of each belief, which
-would need excluded middle. For the sample's Kant-versus-Mill clash, kept in a package that holds Kant's
-belief, it is
+The result is a single implication, *if A1 and … and An, then false*, read as *not all of: A1; …; An*. It rests on
+no axioms: it is true by logic alone, whatever anyone believes. So keeping it adopts none of A1…An, adds no
+import and no dependency, and is one node in the graph, with no links. Having a proof by contradiction is not
+believing its antecedents: it only says that all of them together force `false`. With one premise it is *not
+A1*. This is constructive: it is not a proof of "the opposite" of each belief, which would need excluded middle.
+For the sample's Kant-versus-Mill clash, it is
 
 ```
-# Refutes Ethics.Mill (bafybeim1llut1l1ty). Taken with what my-beliefs believes, its belief
-# saving_lives_permitted leads to a contradiction: Debate.Clash.clash, found in Debate.Clash.
-not_saving_lives_permitted : (\X. saves_lives X => permitted X) => false =
-    \Saving_lives_permitted. wrong_excludes_permitted (lying_is_wrong lie_to_murderer)
-        (Saving_lives_permitted lie_saves_friend);
+# These 5 beliefs can't all be true: together they prove false (Debate.Clash.clash, in kant-vs-mill).
+# They come from Ethics.Core (bafybeigc0re7eth1cs), Ethics.Kant (bafybeik4ntl1ng1swr0ng),
+# Ethics.MurdererAtTheDoor (bafybeimurd3r4tthed00r), Ethics.Mill (bafybeim1llut1l1ty).
+clash_refuted : (\X. wrong X => permitted X => false) => (\X. lies X => wrong X) =>
+    lies answering_the_murderer => (\X. saves_lives X => permitted X) => saves_lives answering_the_murderer => false =
+    \Wrong_excludes_permitted Lying_is_wrong Lie_to_murderer Saving_lives_permitted Lie_saves_friend.
+        Wrong_excludes_permitted (Lying_is_wrong Lie_to_murderer) (Saving_lives_permitted Lie_saves_friend);
 ```
 
-Its description names the packages it refutes: by CID if they are published, by folder if not.
+Its description names where each premise comes from: by CID if published, by folder if not. It opens in New
+theorem, filled in, in the module last written in, so it can be moved, renamed or reworded before it is added,
+and Unilog checks it like anything else. Building it could later move into Unilog itself, as a command.
 
-It opens in New theorem, filled in, in the module you last wrote in, so you can change the module, rename it or reword its description before adding it, and
-Unilog checks it like anything else. If your set already holds every belief the contradiction rests on, there
-is nothing to keep: your own set proves `false`, and Revival says so. Because the refutation names the beliefs
-it refutes in its premises, adopting that package later would put a proof of `false` one step away in your own
-set (the refutation applied to the belief it refutes), and Revival would show that as a conflict. Building the refutation could later move into Unilog itself, as a command.
+What it does for the set that keeps it: if that set holds all of the premises but one, Revival can find *not*
+that one in a step (the refutation applied to the others), so it shows which belief of the other set is at odds
+with this one. If the set holds every premise, it proves `false` itself, which is a conflict Revival shows.
 
 "Absurd" in the everyday sense works the same way: *the sky is red* is absurd only given what you believe
 about the sky. Write those beliefs as axioms in your own package, and their claim leads to `false` together

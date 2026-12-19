@@ -45,9 +45,9 @@ step.
 - **Two belief sets** are open, each a package folder in a dashed box: `my-beliefs` and `kant-vs-mill`. Revival
   opens both the same way, and either can be written to. Work in `kant-vs-mill` and add an inference that
   derives a contradiction, such as `mill_vs_kant = wrong_excludes_permitted lie_is_wrong lie_is_permitted`
-  (or use the red ⊥ `clash` already there). On it, **Keep the refutation in my-beliefs** fills in New theorem
-  with `not_saving_lives_permitted`: Mill's belief, given Kant's, leads to a contradiction. Add it, and
-  `my-beliefs` records that without depending on Mill.
+  (or use the red ⊥ `clash` already there). Its panel lists the five beliefs it rests on: they can't all be true.
+  **Keep it in my-beliefs** fills in New theorem with `clash_refuted`, one implication: if all five, then
+  false. It rests on no axioms, so adding it to `my-beliefs` adopts none of the five and imports nothing.
 - **+ Open or create**, in the left column: open a package folder that isn't open, or create a new package.
   **Close this belief set** is in a set's panel.
 - Search for `lying`, for the symbol `lies`, or for the pattern `wrong X`.
