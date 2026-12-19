@@ -8,40 +8,18 @@
 
   const sample = window.SAMPLE;
   const byName = new Map(sample.packages.map((p) => [p.name, p]));
-  const FIRST = sample.mine.name; // the sample's own package
-  // Packages in folders on this computer, which Revival writes to: every open belief set is one. Some are the person's
-  // own; others are copies of someone else's published package (`origin`), opened to work in. Dependencies are
-  // never written: a published package is fixed by its CID, and a copy's changes are only in the copy.
+  const FIRST = sample.folders[0].name; // the folder this sample starts in
+  // Package folders on this computer: the sources Revival opens, each as a belief set, and writes to. Every one is
+  // opened the same way: Revival doesn't know whose is whose. What they depend on is fixed by its CID.
   const locals = new Map();
-  const copyName = (origin) => `copy-${origin}`;
-  /** A copy of a published package's source, in a folder of its own: open it to add to it. */
-  function ensureCopy(origin) {
-    const name = copyName(origin);
-    if (!locals.has(name)) {
-      const p = byName.get(origin);
-      locals.set(name, { name, origin, namespace: Object.keys(p.files)[0].split('/')[0], deps: [...p.deps], files: { ...p.files } });
-    }
-    return name;
-  }
   const freshLocals = () => {
     locals.clear();
-    locals.set(FIRST, { name: FIRST, namespace: sample.mine.namespace, deps: [...sample.mine.deps], files: { ...sample.mine.files } });
-    ensureCopy('kant-vs-mill');
+    for (const f of sample.folders) locals.set(f.name, { ...f, deps: [...f.deps], files: { ...f.files } });
   };
   freshLocals();
-  const DEFAULT_OPEN = [FIRST, copyName('kant-vs-mill')];
+  const DEFAULT_OPEN = sample.folders.map((f) => f.name);
   let MINE = FIRST; // the root of the belief set being worked in: one of the open ones
   const isLocal = (n) => locals.has(n);
-  const originOf = (n) => locals.get(n)?.origin;
-  /** Whether a copy differs from the package it was copied from. */
-  const changed = (n) => {
-    const o = originOf(n);
-    if (!o) return false;
-    const a = locals.get(n).files, b = byName.get(o).files;
-    return Object.keys(a).length !== Object.keys(b).length || Object.keys(a).some((f) => a[f] !== b[f]);
-  };
-  /** What an open set is, in a word or two: the person's own package, or a copy of someone else's. */
-  const kindOf = (n) => (originOf(n) ? (changed(n) ? 'a copy, changed' : 'a copy') : 'yours');
   const filesOf = (n) => (isLocal(n) ? locals.get(n).files : byName.get(n).files);
   const editable = () => isLocal(MINE);
   const known = (n) => isLocal(n) || byName.has(n);
@@ -94,13 +72,13 @@
   // sample data gives each package a short id, like "kant", but only to tie the sample together: it is never shown.)
   const modulesOf = (name) => Object.keys(filesOf(name)).map(moduleOfPath).sort();
   const titleOf = (name) => {
-    if (isLocal(name) && !originOf(name)) return name;
+    if (isLocal(name)) return name;
     const ms = modulesOf(name);
     return ms.length > 2 ? `${ms[0]} + ${ms.length - 1} more` : ms.join(', ');
   };
-  const shortCid = (name) => (originOf(name) ? `copy of ${shortCid(originOf(name))}` : isLocal(name) ? 'not published' : `${cidOf(name).slice(0, 12)}…`);
-  const colorOf = (name) => name === FIRST ? 'var(--fire)' : originOf(name) ? colorOf(originOf(name))
-    : PALETTE[(isLocal(name) ? sample.packages.length + [...locals.keys()].indexOf(name) : sample.packages.findIndex((p) => p.name === name)) % PALETTE.length];
+  const shortCid = (name) => (isLocal(name) ? 'package folder' : `${cidOf(name).slice(0, 12)}…`);
+  const colorOf = (name) => name === FIRST ? 'var(--fire)'
+    : PALETTE[(isLocal(name) ? sample.packages.length + [...locals.keys()].filter((n) => n !== FIRST).indexOf(name) : sample.packages.findIndex((p) => p.name === name)) % PALETTE.length];
 
   /** Loads a tree with Unilog: every module in every package of it is held, not only what is imported. */
   function loadTree(root, mine = state.files) {
@@ -172,7 +150,6 @@
 
   /** Works in another belief set: opens it beside the others if it isn't open yet. */
   function activate(r) {
-    if (!isLocal(r)) r = ensureCopy(r);
     if (!state.open.includes(r)) state.open.push(r);
     if (r === MINE) return;
     MINE = r;
@@ -188,7 +165,7 @@
 
   function renderTop() {
     const l = locals.get(MINE);
-    $('pkg').innerHTML = `<b>${esc(titleOf(MINE))}</b><span>${l?.origin ? `${esc(shortCid(MINE))}${changed(MINE) ? ' · changed' : ''}` : l ? `${esc(l.namespace)} · not published` : esc(shortCid(MINE))}</span>`;
+    $('pkg').innerHTML = `<b>${esc(titleOf(MINE))}</b><span>${l ? `${esc(l.namespace)} · package folder` : esc(shortCid(MINE))}</span>`;
   }
 
   // ---------- Propositions in words ----------
@@ -257,11 +234,11 @@
     const outside = sample.packages.map((p) => p.name).filter((n) => !L.names.includes(n));
     $('scopes').innerHTML =
       `<h3>Open belief sets</h3>` +
-      state.open.map((r) => `<button type="button" data-ws="${esc(r)}" class="ws${r === MINE ? ' cur' : ''}"${r === MINE ? ' aria-current="true"' : ''}>${dot(r)}${esc(titleOf(r))} <span>${kindOf(r)}</span></button>`).join('') +
+      state.open.map((r) => `<button type="button" data-ws="${esc(r)}" class="ws${r === MINE ? ' cur' : ''}"${r === MINE ? ' aria-current="true"' : ''}>${dot(r)}${esc(titleOf(r))} <span>${loadOf(r).decls.length}</span></button>`).join('') +
       `<button type="button" class="add" data-act="open-ws">+ Open or create</button>` +
       `<h3>In ${esc(titleOf(MINE))}</h3>` +
       `<button type="button" data-scope="all" class="${on('all')}">Complete belief set <span>${L.decls.length}</span></button>` +
-      `<h3>This package${editable() ? '' : ' · read only'}</h3>` +
+      `<h3>This package</h3>` +
       mineMods.map((m) => `<button type="button" data-scope="module" data-name="${esc(m)}" class="${on('module', m)}">${dot(MINE)}${esc(m)} <span>${count((d) => d.module === m)}</span></button>`).join('') +
       (editable() ? `<button type="button" class="add" data-act="new-module">+ New module</button>` : '') +
       `<h3>Dependencies</h3>` +
@@ -429,7 +406,7 @@
       const empties = browse ? [] : modulesOf(r).filter((m) => !L.decls.some((d) => d.module === m) &&
         (s.kind === 'all' || (s.kind === 'module' && (m === s.name || m.startsWith(`${s.name}.`)))));
       const reg = moduleRegions(all, browse, r, pre, boxed, empties);
-      const box = boxed && { id: `${pre}#box`, box: true, label: `${titleOf(r)} · ${kindOf(r)}`, style: `--c:${colorOf(r)}`, cls: `ws${r === MINE ? ' cur' : ''}` };
+      const box = boxed && { id: `${pre}#box`, box: true, label: titleOf(r), style: `--c:${colorOf(r)}`, cls: `ws${r === MINE ? ' cur' : ''}` };
       if (box) groups.push(box);
       groups.push(...reg.groups);
       placed.push({ r, L, all, ghosts, empties, reg, box });
@@ -735,7 +712,7 @@
       `<div class="btn-row">${mine ? `<button type="button" class="primary" data-act="edit">Edit theorem</button>` : ''}` +
       `<button type="button" class="ghost" data-copy="${esc(source)}">Copy source</button>` +
       (mine ? '' : targets.map((t) => `<button type="button" class="ghost" data-act="copy-in" data-ws="${esc(t)}">Edit a copy in ${esc(titleOf(t))}</button>`).join('')) + `</div>` +
-      (mine ? '' : `<p class="note">${browse ? 'It is in a package outside the set.' : isLocal(pkg) ? '' : 'It is in a published package, fixed by its CID, so it can\'t be changed.'}${targets.length ? ` <b>Edit a copy</b> starts a new theorem from it in a package of yours.` : ''}</p>`) +
+      (mine ? '' : `<p class="note">${browse ? 'It is in a package outside the set.' : isLocal(pkg) ? '' : 'It is in a published package, fixed by its CID, so it can\'t be changed.'}${targets.length ? ` <b>Edit a copy</b> starts a new theorem from it in an open belief set.` : ''}</p>`) +
       `<h3>About</h3>` +
       `<dl class="facts"><dt>Name</dt><dd><code>${esc(d.name)}</code></dd><dt>Module</dt><dd>${esc(d.module)}</dd>` +
       `<dt>Package</dt><dd>${dot(pkg)}${isLocal(pkg) ? `${esc(pkg)}${mine ? ' (this package)' : ''}` : `<code>${esc(shortCid(pkg))}</code>`}</dd><dt>File</dt><dd><code>${esc(relFile(d.file))}:${d.line}</code></dd></dl>` +
@@ -756,17 +733,17 @@
     $('side').innerHTML =
       `<div class="side-head"><span class="badge root" style="--c:${colorOf(r)}">Belief set</span><span class="grow"></span></div>` +
       `<h2>${esc(titleOf(r))}</h2>` +
-      `<p class="note">${l?.origin ? `A copy of someone else's package, in a folder on this computer: the published package itself never changes. Add to it here: an inference only makes explicit what it already holds, so deriving a contradiction from it doesn't put words in its author's mouth.${changed(r) ? '' : ' It is unchanged so far.'}` : 'Your package: a folder on this computer, which Revival writes to. Not published yet.'} Everything in it, and in every package it depends on, is in the set.</p>` +
-      `<dl class="facts">${l?.origin ? `<dt>Copy of</dt><dd><code>${esc(cidOf(l.origin))}</code></dd>` : l ? `<dt>Namespace</dt><dd>${esc(l.namespace)}</dd>` : ''}` +
+      `<p class="note">A package folder on this computer, which Revival shows and writes to. Everything in it, and in every package it depends on, is in the set.</p>` +
+      `<dl class="facts"><dt>Folder</dt><dd><code>${esc(r)}/</code></dd>${l ? `<dt>Namespace</dt><dd>${esc(l.namespace)}</dd>` : ''}` +
       `<dt>Theorems</dt><dd>${all.length}: ${own} in this package, ${all.length - own} from its dependencies</dd>` +
       `<dt>Axioms</dt><dd>${ax}: stated without proof</dd><dt>Inferences</dt><dd>${all.length - ax}: proved from others</dd>` +
       `<dt>Depends on</dt><dd>${depsOf(r).map((m) => esc(titleOf(m))).join('; ') || 'nothing'}</dd></dl>` +
       `<div class="legend"><span><svg viewBox="-10 -10 20 20"><circle r="8" class="lg-ax"/></svg>Axiom</span><span><svg viewBox="-10 -10 20 20"><circle r="7" class="lg-inf"/><text y="3.5">∴</text></svg>Inference</span><span><svg viewBox="-10 -10 20 20"><circle r="8" class="lg-contra"/><text y="3.5">⊥</text></svg>Contradiction</span></div>` +
       (contras.length
-        ? `<h3>${contras.length === 1 ? 'A contradiction' : `${contras.length} contradictions`}</h3><p class="note">This set proves <b>false</b>: the beliefs ${contras.length === 1 ? 'it rests' : 'they rest'} on can't all be true together. Click one to see which, and to keep a refutation in a package of yours.</p><ul class="links">${contras.map(link).join('')}</ul>`
+        ? `<h3>${contras.length === 1 ? 'A contradiction' : `${contras.length} contradictions`}</h3><p class="note">This set proves <b>false</b>: the beliefs ${contras.length === 1 ? 'it rests' : 'they rest'} on can't all be true together. Click one to see which, and to keep a refutation in another open set.</p><ul class="links">${contras.map(link).join('')}</ul>`
         : `<p class="note">No theorem in it proves <b>false</b>.</p>`) +
       `<div class="btn-row"><button class="primary" type="button" data-act="new">+ New theorem</button>` +
-      (changed(r) ? `<button class="ghost danger" type="button" data-act="discard" data-ws="${esc(r)}">Discard changes</button>` : '') +
+
       (state.open.length > 1 ? `<button class="ghost" type="button" data-act="close-ws" data-ws="${esc(r)}">Close this belief set</button>` : '') + `</div>` +
       `<p class="note">Click a theorem to see what it rests on, what uses it, and its source.${l ? ' A theorem in this package can be edited there.' : ''} Unilog decides which kind each one is: a theorem with no proof is an axiom.</p>`;
   }
@@ -774,9 +751,9 @@
   /** On a contradiction: what keeping a refutation of it in each of the person's open packages would say. */
   function refuteSection(d, S, rests, targets) {
     const intro = `<p class="note contra-note">This set proves <b>false</b>, so the ${rests.length} axiom${rests.length === 1 ? '' : 's'} it rests on can't all be true together. ` +
-      `A package of yours can keep that as a theorem of its own: the beliefs it doesn't hold become the premises, and it proves that they lead to false. It needs no dependency on this package.</p>`;
-    const others = targets.filter((t) => t !== MINE).sort((a, b) => !!originOf(a) - !!originOf(b));
-    if (!others.length) return intro + `<p class="note">Open one of your own packages beside this one to keep a refutation there.</p>`;
+      `Another open belief set can keep that as a theorem of its own: the beliefs it doesn't hold become the premises, and it proves that they lead to false. It needs no dependency on this package.</p>`;
+    const others = targets.filter((t) => t !== MINE);
+    if (!others.length) return intro + `<p class="note">Open another package folder beside this one to keep a refutation there.</p>`;
     return intro + others.map((t) => {
       const R = refutation(d, S, loadOf(t));
       if (!R.hyps.length) return `<p class="note"><b>${esc(titleOf(t))}</b> holds every belief this rests on, so it proves false too.</p>`;
@@ -852,15 +829,10 @@
       if (!check(file, text).problems.length) { state.files[file] = text; persist(); reload(); }
     }
     const names = R.hyps.map((k) => S.byKey.get(k).name);
-    // A belief from a copy is named by the published package it was copied from, unless it was added in the copy.
-    const addedKeys = R.hyps.filter((k) => { const o = originOf(pkgOf(S.byKey.get(k))); return o && !browseLoad(o).byKey.has(k); });
-    const added = addedKeys.map((k) => S.byKey.get(k).name);
-    const pkgs = [...new Set(R.hyps.filter((k) => !addedKeys.includes(k)).map((k) => { const p = pkgOf(S.byKey.get(k)); return originOf(p) || p; }))]
-      .map((p) => isLocal(p) ? p : `${modulesOf(p).join(', ')} (${cidOf(p)})`);
+    const pkgs = [...new Set(R.hyps.map((k) => pkgOf(S.byKey.get(k))))].map((p) => isLocal(p) ? p : `${modulesOf(p).join(', ')} (${cidOf(p)})`);
     const one = names.length === 1;
     const name = one ? `not_${names[0]}` : `${d.name}_refuted`;
-    const desc = `Refutes ${pkgs.length ? pkgs.join(' and ') : 'no published package'}. Taken with what ${titleOf(t)} believes, ${one ? `its belief ${names[0]} leads` : `its beliefs ${names.join(', ')} together lead`} to a contradiction: ${d.key}, found in ${titleOf(src)}.` +
-      (added.length ? `\nNot in the published package, but added in a copy of it: ${added.join(', ')}.` : '');
+    const desc = `Refutes ${pkgs.join(' and ')}. Taken with what ${titleOf(t)} believes, ${one ? `its belief ${names[0]} leads` : `its beliefs ${names.join(', ')} together lead`} to a contradiction: ${d.key}, found in ${titleOf(src)}.`;
     openForm('new', { name, parts: { prop: R.prop, proof: R.proof(tm) }, prop: R.prop, desc }, tm);
     if (missing.length) $('f-status').insertAdjacentHTML('afterbegin', `<span class="done">Added ${missing.map((m) => `<code>import ${esc(m)};</code>`).join(' ')} to ${esc(tm)}.</span>\n`);
   }
@@ -869,7 +841,7 @@
 
   const fileOfModule = (mod) => Object.keys(state.files).find((f) => moduleOfPath(f) === mod);
 
-  /** New theorem, in a package of the person's own: if the set being worked in is read only, in one that isn't. */
+  /** New theorem, in the set being worked in (or, when browsing outside every set, in the first open one). */
   function openNew() {
     if (!editable()) {
       const t = state.open.find(isLocal) || FIRST;
@@ -1014,8 +986,7 @@
       inferred(d.prop, 'Unilog works out that it proves:', 'Fill it in');
       symbols(d.prop);
     }
-    if (d.kind === 'axiom' && originOf(MINE)) set('warn', `Unilog: an axiom. ${titleOf(MINE)} is a copy of someone else's package, and an axiom adds a belief its author didn't state: a refutation that rests on it would say so. To show what their beliefs lead to, write inferences.`);
-    else if (d.kind === 'axiom') set('ok', 'Unilog: an axiom. It has no proof, so it is held without argument.');
+    if (d.kind === 'axiom') set('ok', 'Unilog: an axiom. It has no proof, so it is held without argument.');
     else set('ok', `Unilog: an inference. The proof checks, and it rests on ${d.restsOn.length} axiom${d.restsOn.length === 1 ? '' : 's'}: ${d.restsOn.join(', ')}.`);
   }
 
@@ -1161,16 +1132,14 @@
   function openOpenPanel() {
     state.form = { mode: 'open' };
     if (state.view !== 'beliefs') setView('beliefs');
-    const row = (n) => `<li><button type="button" data-act="open-pkg" data-pkg="${esc(n)}">${dot(n)}<span>${esc(titleOf(n))}<small>${esc(shortCid(n))}${state.open.some((r) => loadOf(r).names.includes(n)) ? ` · in ${esc(state.open.filter((r) => loadOf(r).names.includes(n)).map(titleOf).join(', '))}` : ''}</small></span></button></li>`;
-    const mine = [...locals.keys()].filter((n) => !state.open.includes(n));
-    const pinned = sample.packages.map((p) => p.name).filter((n) => !state.open.includes(copyName(n)) && !locals.has(copyName(n)));
+    const row = (n) => `<li><button type="button" data-act="open-pkg" data-pkg="${esc(n)}">${dot(n)}<span>${esc(titleOf(n))}<small>${esc(n)}/ · ${loadOf(n).decls.length} theorems in its set</small></span></button></li>`;
+    const closed = [...locals.keys()].filter((n) => !state.open.includes(n));
     $('side').innerHTML = `<div id="form">
       <div class="side-head"><h2>Open a belief set</h2><button type="button" class="x" data-act="cancel" aria-label="Close">×</button></div>
-      <p class="tipline">Each belief set opens in a box of its own, beside the others: a package, and everything it depends on. Open someone else's to look for what's wrong with it next to your own.</p>
-      <h3>On this computer</h3>${mine.length ? `<ul class="links">${mine.map(row).join('')}</ul>` : '<p class="note">All of them are open.</p>'}
+      <p class="tipline">Each belief set opens in a box of its own, beside the others: a package folder, and everything it depends on. Revival opens every one the same way.</p>
+      <h3>Package folders on this computer</h3>${closed.length ? `<ul class="links">${closed.map(row).join('')}</ul>` : '<p class="note">All of them are open.</p>'}
       <div class="btn-row"><button type="button" class="ghost" data-act="new-pkg">+ New package</button></div>
-      <h3>Pinned on this computer</h3>${pinned.length ? `<ul class="links">${pinned.map(row).join('')}</ul>` : '<p class="note">All of them are open.</p>'}
-      <p class="note">A pinned package opens as a copy of its source, in a folder of its own, so you can add to it; the published package never changes. Opening one makes it a dependency of nothing, so none of it joins another set.</p></div>`;
+      <p class="note">In the app, this is a folder picker. A package someone has published is opened the same way, once DPM has put its source in a folder. Opening a set makes it a dependency of nothing, so none of it joins another set.</p></div>`;
   }
 
   const BIRDS = ['Wren', 'Kite', 'Tern', 'Finch', 'Lark', 'Rook', 'Swift', 'Plover'];
@@ -1278,7 +1247,7 @@
       return {
         id: n, pkg: true, count, r: 20 + 3.2 * Math.sqrt(count), title: titleOf(n), labelWidth: titleOf(n).length * 8.5,
         anchor: { x: dp * 210, y: roots.includes(n) ? 60 + (roots.indexOf(n) - (roots.length - 1) / 2) * 170 : inTree ? 60 : -230, sx: 1, sy: roots.includes(n) ? 1 : inTree ? 0.35 : 1.5 },
-        sub: isLocal(n) && !originOf(n) ? 'your package' : shortCid(n),
+        sub: shortCid(n),
         status: roots.includes(n) ? (n === MINE ? 'the set being worked in' : 'an open belief set') : inTree ? 'a dependency, in a set' : 'pinned, outside every open set',
         cls: `p ${roots.includes(n) ? `root${n === MINE ? ' cur' : ''}` : inTree ? 'tree' : 'pin'}`,
         style: `--c:${colorOf(n)}`,
@@ -1304,14 +1273,14 @@
       : sets.length ? ['tree', `A dependency of ${sets.map(titleOf).join(', ')}`] : ['browse', 'Pinned, outside every open set'];
     $('pside').innerHTML =
       `<span class="badge ${status[0]}" style="--c:${colorOf(n)}">${esc(status[1])}</span><h2>${esc(titleOf(n))}</h2>` +
-      `<dl class="facts">${originOf(n) ? `<dt>Copy of</dt><dd><code>${esc(cidOf(originOf(n)))}</code></dd><dt>Changed</dt><dd>${changed(n) ? 'yes' : 'not yet'}</dd>` : isLocal(n) ? `<dt>Namespace</dt><dd>${esc(locals.get(n).namespace)}</dd><dt>CID</dt><dd>not published yet</dd>` : `<dt>CID</dt><dd><code>${esc(cidOf(n))}</code></dd>`}` +
+      `<dl class="facts">${isLocal(n) ? `<dt>Folder</dt><dd><code>${esc(n)}/</code></dd><dt>Namespace</dt><dd>${esc(locals.get(n).namespace)}</dd>` : `<dt>CID</dt><dd><code>${esc(cidOf(n))}</code></dd>`}` +
       `<dt>Axioms</dt><dd>${ax}</dd><dt>Inferences</dt><dd>${decls.length - ax}</dd>` +
       `<dt>Modules</dt><dd>${mods.map(esc).join(', ') || 'none'}</dd>` +
       `<dt>Depends on</dt><dd>${depsOf(n).map((m) => esc(titleOf(m))).join('; ') || 'nothing'}</dd>` +
       (users.length ? `<dt>Used by</dt><dd>${users.map((m) => esc(titleOf(m))).join('; ')}</dd>` : '') + `</dl>` +
-      (isLocal(n) && !originOf(n) ? '' : `<p class="note">A package has no name, only its CID. Revival names it by the modules it holds.</p>`) +
+      (isLocal(n) ? '' : `<p class="note">A package has no name, only its CID. Revival names it by the modules it holds.</p>`) +
       `<div class="btn-row"><button type="button" class="primary" data-act="show-pkg" data-pkg="${esc(n)}">Show its theorems</button>` +
-      (open || state.open.includes(copyName(n)) ? '' : `<button type="button" class="ghost" data-act="open-pkg" data-pkg="${esc(n)}">Open it beside the others</button>`) +
+      (open || !isLocal(n) ? '' : `<button type="button" class="ghost" data-act="open-pkg" data-pkg="${esc(n)}">Open it beside the others</button>`) +
       (isLocal(n) ? '' : `<button type="button" class="ghost" data-copy="${esc(cidOf(n))}">Copy CID</button>`) + `</div>`;
   }
 
@@ -1358,18 +1327,22 @@
     let data = saved?.locals ? saved : null;
     if (!data) try { data = JSON.parse(localStorage.getItem(KEY) || 'null'); } catch {}
     if (data?.locals?.length) {
-      locals.clear();
-      for (const l of data.locals) locals.set(l.name, l);
+      // Earlier versions of this page kept copies of published packages: they are dropped.
+      for (const l of data.locals) if (!l.origin) locals.set(l.name, l);
+      // A folder from an older saved state was a published package then: it is a folder now.
+      if (!data.open?.includes(FIRST)) data.open = [...(data.open || []), FIRST];
+      data.open = data.open.map((n) => (n.startsWith('copy-') ? n.slice(5) : n));
+      if (data.active?.startsWith('copy-')) data.active = data.active.slice(5);
     } else {
       // An earlier version of this page kept only the one package's files.
       let files = saved?.files;
       if (!files) try { files = JSON.parse(localStorage.getItem(OLD_KEY) || 'null'); } catch {}
       if (files && typeof files === 'object') locals.get(FIRST).files = files;
+      data = null;
     }
-    const open = [...new Set((data?.open || DEFAULT_OPEN).filter(known).map((n) => (isLocal(n) ? n : ensureCopy(n))))];
+    const open = (data?.open || DEFAULT_OPEN).filter(isLocal);
     state.open = open.length ? open : [FIRST];
-    const active = data?.active && !isLocal(data.active) && known(data.active) ? copyName(data.active) : data?.active;
-    MINE = state.open.includes(active) ? active : state.open[0];
+    MINE = state.open.includes(data?.active) ? data.active : state.open[0];
     state.files = filesOf(MINE);
     state.pkgSel = MINE;
     const view = saved?.view || data?.view, mode = saved?.mode || data?.mode;
@@ -1433,19 +1406,10 @@
     if (a === 'open-pkg') {
       state.form = null;
       document.body.classList.remove('composing');
-      activate(isLocal(el.dataset.pkg) ? el.dataset.pkg : ensureCopy(el.dataset.pkg));
+      activate(el.dataset.pkg);
       state.scope = { kind: 'all' };
       setView('beliefs');
       render(true);
-    }
-    if (a === 'discard') {
-      const r = el.dataset.ws, l = locals.get(r);
-      if (el.dataset.sure !== 'yes') { el.dataset.sure = 'yes'; el.textContent = 'Click again to discard'; return; }
-      l.files = { ...byName.get(l.origin).files };
-      state.loads.delete(r);
-      if (r === MINE) { state.files = l.files; state.loaded = null; reload(); }
-      persist();
-      render();
     }
     if (a === 'cancel') closeForm();
     if (a === 'delete') deleteTheorem(el);
